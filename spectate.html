@@ -462,19 +462,68 @@
     if (fw1 && keepScroll) fw1.scrollTop = keepScroll;
   }
 
+  // A silent catch here meant the page sat on "Connecting…" forever whatever
+  // went wrong. Every failure now says what it was, on screen.
+  let lastErr = "", fails = 0;
+  function showTrouble(msg, detail){
+    lastErr = msg;
+    $("dot").classList.add("stale");
+    $("status").textContent = msg;
+    if(lastUpdated) return;              // we have a view already — leave it up
+    $("content").innerHTML =
+      '<div class="msg"><b>'+esc(msg)+'</b>'
+      + (detail ? '<div style="font-size:12px;opacity:.75;margin-top:6px">'+esc(detail)+'</div>' : '')
+      + '<div style="margin-top:12px"><button id="retry" style="font:inherit;padding:10px 18px;border-radius:10px;'
+      + 'border:1px solid #2B5AA0;background:rgba(255,255,255,.06);color:#fff;cursor:pointer">Try again</button></div>'
+      + '<div style="font-size:11px;opacity:.6;margin-top:10px">Game code: '+esc(code||"none")+'</div></div>';
+    const b = $("retry");
+    if(b) b.onclick = () => { $("status").textContent="Connecting…"; poll(); };
+  }
+
   async function poll(){
     if(!code){ $("content").innerHTML='<div class="msg">No game code in the link.</div>'; return; }
     try{
       const r = await fetch(`/.netlify/functions/game?code=${encodeURIComponent(code)}`, {cache:"no-store"});
-      if(r.status===404){ $("status").textContent="Waiting for game…"; $("dot").classList.add("stale"); return; }
-      const d = await r.json();
-      if(d.ok && d.snap){ lastUpdated = d.snap.updated || Date.now(); render(d.snap); }
-    }catch(e){ /* keep last view; mark stale below */ }
+      if(r.status===404){
+        fails = 0;
+        $("status").textContent="Waiting for game…"; $("dot").classList.add("stale");
+        if(!lastUpdated) $("content").innerHTML =
+          '<div class="msg"><b>Waiting for the game…</b><div style="font-size:12px;opacity:.75;margin-top:6px">'
+          + 'This link is live, but nothing has been posted to it yet. It fills in as soon as the scorer starts.</div></div>';
+        return;
+      }
+      if(!r.ok){
+        let why = "";
+        try { const j = await r.json(); why = j && j.message ? j.message : ""; } catch(e){}
+        fails++;
+        showTrouble("The scoreboard server is down", "HTTP "+r.status+(why?" — "+why:""));
+        return;
+      }
+      let d;
+      try { d = await r.json(); }
+      catch(e){ fails++; showTrouble("Bad reply from the server", "The response wasn’t readable."); return; }
+      if(d && d.ok && d.snap){
+        fails = 0; lastErr = "";
+        lastUpdated = d.snap.updated || Date.now();
+        render(d.snap);
+      } else {
+        fails++;
+        showTrouble("Nothing to show yet", (d && d.message) || "The server answered without a game.");
+        return;
+      }
+    }catch(e){
+      fails++;
+      showTrouble(navigator.onLine === false ? "You’re offline" : "Can’t reach the scoreboard",
+        navigator.onLine === false ? "Reconnect and it picks up on its own."
+                                   : "The phone reached the page but not the live feed. Attempt "+fails+".");
+      return;
+    }
     tickStatus();
   }
   function tickStatus(){
     const dot=$("dot"), st=$("status");
     if(!lastUpdated){ return; }
+    if(lastErr){ return; }               // don't overwrite a live error message
     const ago = Math.round((Date.now()-lastUpdated)/1000);
     if(ago>20){ dot.classList.add("stale"); st.textContent="Paused — reopen to refresh"; }
     else { dot.classList.remove("stale"); st.textContent = "LIVE · "+(ago<3?"just now":ago+"s ago"); }
