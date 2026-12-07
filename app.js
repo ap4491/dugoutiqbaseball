@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "272"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "273"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -5443,7 +5443,9 @@ function DugoutScorecard() {
             type: (row && row.kind === "tournament") ? "tournament" : ((row && row.gtype) || "season"),
             event: (row && row.event) || "",
             logo: cr.logo || "", color: cr.color || "",
-            roster: saved ? rosterToText(saved.lineup) : "",
+            lineup: saved && (saved.lineup || []).length
+                ? saved.lineup.map((pl) => ({ num: pl.num || "", name: pl.name || "", pos: pl.pos || "" }))
+                : [{ num: "", name: "", pos: "" }],
             rosterKnown: saved ? (saved.lineup || []).length : 0,
             finalMode: "none", aRuns: "", hRuns: "",
         });
@@ -5477,8 +5479,9 @@ function DugoutScorecard() {
         const opp = (f.opp || "").trim() || "TBD";
         // the opponent's crest and roster live under their name, so every game
         // against them picks them up without typing it again
-        if (f.logo || f.color || f.roster.trim()) {
-            const lineup = textToRoster(f.roster);
+        const lineup = (f.lineup || []).filter((pl) => (pl.name || "").trim())
+            .map((pl) => ({ num: String(pl.num || "").trim(), name: pl.name.trim(), pos: pl.pos || "" }));
+        if (f.logo || f.color || lineup.length) {
             const prev = rosters.find((r) => lc(r.name) === lc(opp));
             const entry = { name: opp, color: f.color || (prev && prev.color) || "",
                 logo: f.logo || (prev && prev.logo) || "",
@@ -8622,9 +8625,16 @@ function DugoutScorecard() {
         .fx-rosthead { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 7px; }
         .fx-rosthead span { flex: 1; font-size: 12.5px; line-height: 1.4; color: var(--powder); }
         .fx-rosthead .dg { flex: none; padding: 9px 14px; font-size: 13px; border-radius: 10px; }
-        textarea.fx-rost { width: 100%; font-family: 'Saira Condensed', sans-serif; font-size: 16px;
-          line-height: 1.6; background: #18295A; color: var(--white); border: 1px solid var(--line);
-          border-radius: 10px; padding: 11px 12px; box-sizing: border-box; }
+        .lc-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px;
+          background: rgba(255,255,255,.035); margin-bottom: 14px; }
+        .lc-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+        .lc-row .lc-ord { flex: 0 0 18px; text-align: right; font-size: 13px; font-weight: 700;
+          color: var(--powder); font-variant-numeric: tabular-nums; }
+        .lc-row input.lc-num { flex: 0 0 46px; width: 46px; text-align: center; padding: 9px 2px; }
+        .lc-row input.lc-name { flex: 1 1 auto; width: auto; min-width: 0; padding: 9px 8px; }
+        .lc-row select.lc-pos { flex: 0 0 70px; width: 70px; padding: 9px 2px; }
+        .lc-row button.lc-x { flex: 0 0 32px; width: 32px; padding: 0; font-size: 18px; line-height: 1; }
+        button.dg.lc-add { width: 100%; margin-top: 4px; border-style: dashed; font-size: 14px; padding: 10px 4px; }
         button.dg.danger-btn { border-color: var(--red); color: #FF8C84; background: transparent; }
         button.gcard { width: 100%; text-align: left; cursor: pointer;
           font-family: 'Saira Condensed', sans-serif; color: var(--white); }
@@ -10103,10 +10113,17 @@ function DugoutScorecard() {
                         React.createElement("label", { className: "fx-lab" }, "Opponent",
                             React.createElement("input", { className: "dg-in fx-in", value: f.opp, placeholder: "Club name",
                                 onChange: (e) => set({ opp: e.target.value }),
-                                onBlur: (e) => { const cr = teamCrest(e.target.value.trim(), true);
-                                    const sv = rosters.find((r) => lc(r.name) === lc(e.target.value.trim()));
-                                    set({ opp: e.target.value, logo: f.logo || cr.logo || "", color: f.color || cr.color || "",
-                                        roster: f.roster || (sv ? rosterToText(sv.lineup) : ""),
+                                // typing a club we've played before fills in their crest and
+                                // last known card, so you only key it once a season
+                                onBlur: (e) => { const nmv = e.target.value.trim();
+                                    const cr = teamCrest(nmv, true);
+                                    const sv = rosters.find((r) => lc(r.name) === lc(nmv));
+                                    const blank = (f.lineup || []).every((pl) => !(pl.name || "").trim());
+                                    set({ opp: e.target.value,
+                                        logo: f.logo || cr.logo || "", color: f.color || cr.color || "",
+                                        lineup: (blank && sv && (sv.lineup || []).length)
+                                            ? sv.lineup.map((pl) => ({ num: pl.num || "", name: pl.name || "", pos: pl.pos || "" }))
+                                            : f.lineup,
                                         rosterKnown: sv ? (sv.lineup || []).length : 0 }); } })),
                         React.createElement("div", { className: "fx-two" },
                             React.createElement("label", { className: "fx-lab" }, "Date",
@@ -10139,11 +10156,29 @@ function DugoutScorecard() {
                             f.logo && React.createElement("button", { className: "dg ghost fx-pick", onClick: () => set({ logo: "" }) }, "Remove")),
 
                         React.createElement("div", { className: "fx-rosthead" },
-                            React.createElement("span", null, `${f.opp || "Opponent"} roster (optional): one player per line, number then name.`),
-                            React.createElement("button", { className: "dg ghost", onClick: () => { try { navigator.clipboard.writeText(f.roster || ""); alert("Roster copied."); } catch (_a) { } } }, "Copy"),
-                            React.createElement("button", { className: "dg ghost", onClick: () => { try { navigator.clipboard.readText().then((v) => set({ roster: v || "" })).catch(() => { }); } catch (_a) { } } }, "Paste")),
-                        React.createElement("textarea", { className: "dg-in fx-rost", rows: 7, value: f.roster,
-                            placeholder: "1 Batter 1\n2 Batter 2\n3 Batter 3", onChange: (e) => set({ roster: e.target.value }) }),
+                            React.createElement("span", null, `${f.opp || "Opponent"} lineup (optional)`),
+                            React.createElement("button", { className: "dg ghost", onClick: () => { try { navigator.clipboard.writeText(rosterToText(f.lineup)); alert("Lineup copied."); } catch (_a) { } } }, "Copy"),
+                            React.createElement("button", { className: "dg ghost", onClick: () => { try {
+                                    navigator.clipboard.readText().then((v) => {
+                                        const rows = textToRoster(v || "");
+                                        if (rows.length) set({ lineup: rows });
+                                    }).catch(() => { });
+                                } catch (_a) { } } }, "Paste")),
+                        React.createElement("p", { className: "tf-note" }, "A placeholder in batting order \u2014 you can fix it against their card at the plate meeting."),
+                        React.createElement("div", { className: "lc-card" },
+                            (f.lineup || []).map((pl, i) => React.createElement("div", { className: "lc-row", key: i },
+                                React.createElement("span", { className: "lc-ord" }, i + 1),
+                                React.createElement("input", { className: "dg-in lc-num", value: pl.num, placeholder: "#", inputMode: "numeric",
+                                    onChange: (e) => set({ lineup: f.lineup.map((q, j) => (j === i ? Object.assign({}, q, { num: e.target.value }) : q)) }) }),
+                                React.createElement("input", { className: "dg-in lc-name", value: pl.name, placeholder: `Batter ${i + 1}`,
+                                    onChange: (e) => set({ lineup: f.lineup.map((q, j) => (j === i ? Object.assign({}, q, { name: e.target.value }) : q)) }) }),
+                                React.createElement("select", { className: "dg-sel lc-pos", value: pl.pos,
+                                    onChange: (e) => set({ lineup: f.lineup.map((q, j) => (j === i ? Object.assign({}, q, { pos: e.target.value }) : q)) }) },
+                                    POSITIONS.map((v) => React.createElement("option", { key: v, value: v }, v || "POS"))),
+                                React.createElement("button", { className: "dg ghost lc-x", "aria-label": "Remove",
+                                    onClick: () => set({ lineup: f.lineup.filter((_, j) => j !== i) }) }, "\u00d7"))),
+                            React.createElement("button", { className: "dg ghost lc-add",
+                                onClick: () => set({ lineup: (f.lineup || []).concat([{ num: "", name: "", pos: "" }]) }) }, "+ Add a batter")),
                         f.rosterKnown > 0 && React.createElement("p", { className: "tf-note" }, `${f.rosterKnown} players, remembered from last time.`),
 
                         React.createElement("div", { className: "fx-lab" }, "Not scoring this one in the app?",
