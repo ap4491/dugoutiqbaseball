@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "275"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "276"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -8002,6 +8002,15 @@ function DugoutScorecard() {
 
         .brand { position: relative; display: flex; justify-content: center; align-items: center; margin: 0 auto 10px; }
         .brand-logo { display: block; height: 88px; width: auto; max-width: 70%; object-fit: contain; margin: 0 auto; }
+        .home-btn { position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
+          background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 12px;
+          width: 44px; height: 44px; font-size: 24px; line-height: 1; cursor: pointer;
+          display: flex; align-items: center; justify-content: center; color: var(--white); }
+        .home-btn:active { transform: translateY(-50%) scale(.94); }
+        .resume-card { border: 1px solid var(--amberw); border-radius: 14px; padding: 13px 14px;
+          background: rgba(245,197,24,.10); margin-bottom: 14px; }
+        .resume-card b { display: block; font-size: 16px; margin-bottom: 2px; }
+        .resume-card span { display: block; font-size: 12.5px; color: var(--powder); margin-bottom: 10px; }
         .gear-btn { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,.06); border: 1px solid var(--line); border-radius: 12px; width: 44px; height: 44px; font-size: 22px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .gear-btn:active { transform: translateY(-50%) scale(.94); }
 
@@ -8858,6 +8867,14 @@ function DugoutScorecard() {
         React.createElement("div", { className: "shell" },
             React.createElement("div", { className: (licensed && phase === "setup" && homeMode) ? "brand big" : "brand" },
                 React.createElement("img", { src: LOGO, alt: "DugoutIQ \u2014 Manage the Game", className: "brand-logo" }),
+                // Home, mirroring the gear. A game in progress is left running —
+                // it comes back from the Resume card on the home screen.
+                licensed && !(phase === "setup" && homeMode) && (React.createElement("button", { className: "home-btn", onClick: () => {
+                        setTeamPage(null); setFxSheet(null); setTeamForm(null);
+                        if (phase !== "setup") setPhase("setup");
+                        setHomeMode(true);
+                        try { localStorage.setItem("dugoutiq-home-v1", "1"); } catch (_a) { }
+                    }, "aria-label": "Home", title: "Home" }, "\u2302")),
                 licensed && (React.createElement("button", { className: "gear-btn", onClick: () => setSettingsOpen(true), "aria-label": "Settings", title: "Settings" }, "\u2699\uFE0F"))),
             !licensed && (React.createElement("div", { className: "setup-card license-card" },
                 React.createElement("h2", null, "Activate DugoutIQ"),
@@ -8929,6 +8946,16 @@ function DugoutScorecard() {
                 }).slice(0, 3);
                 return React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "home-wrap" },
+                        // A game left open stays open — leaving the scoring screen
+                        // must never be the thing that loses it.
+                        game && React.createElement("div", { className: "resume-card" },
+                            React.createElement("b", null, game.over ? "Game finished" : "Game in progress"),
+                            React.createElement("span", null,
+                                `${teams.away.name} ${(game.linescore || []).reduce((n, r) => n + (r.away || 0), 0)}`
+                                + ` \u2013 ${(game.linescore || []).reduce((n, r) => n + (r.home || 0), 0)} ${teams.home.name}`
+                                + ` \u00b7 ${game.half === "bottom" ? "Bot" : "Top"} ${game.inning || 1}`),
+                            React.createElement("button", { className: "dg gold", style: { width: "100%" }, onClick: () => setPhase("game") },
+                                game.over ? "Open the final" : "Resume scoring")),
                         mine.length === 0 && React.createElement("div", { className: "home-hero" },
                             React.createElement("h2", null, "Scoring the same team all season?"),
                             React.createElement("p", null, "Save the team once. Its roster, crest, schedule and season stats carry through the year, and parents can follow along."),
