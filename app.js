@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "268"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "269"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -8482,19 +8482,27 @@ function DugoutScorecard() {
         .tp-edit label .dg-in { display: block; width: 100%; margin-top: 5px; text-transform: none; letter-spacing: 0; }
         .tp-edit-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
         .tp-edit-row .dg { flex: 1 1 auto; }
-        .tp-crest { display: inline-flex; flex-direction: column; gap: 5px; cursor: pointer; }
-        .tp-crest img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px;
-          background: rgba(255,255,255,.07); }
-        .tp-crest span { font-size: 12px; color: var(--powder); text-transform: none; letter-spacing: 0; }
-        .tp-crest input { display: none; }
+        /* input.dg-in and .tp-edit label are element+class selectors, so a bare
+           .tf-num or .tp-crest loses to them however late it is declared.
+           Everything below is qualified to outrank them. */
+        .tp-edit label.tp-colour, .tp-edit label.tp-crest { flex: 0 0 auto; margin-bottom: 0; }
+        .tp-edit label.tp-colour input.dg-in { width: 66px; height: 42px; padding: 2px 3px; }
+        .tp-edit label.tp-crest { display: inline-flex; flex-direction: column; gap: 5px; cursor: pointer; }
+        .tp-edit label.tp-crest .crest-box { display: flex; align-items: center; justify-content: center;
+          width: 66px; height: 42px; margin-top: 5px; overflow: hidden;
+          border: 1px dashed var(--line); border-radius: 8px; background: rgba(255,255,255,.05); }
+        .tp-edit label.tp-crest .crest-box img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .tp-edit label.tp-crest .crest-box span { font-size: 10.5px; line-height: 1.15; text-align: center;
+          color: var(--powder); text-transform: none; letter-spacing: 0; }
+        .tp-edit label.tp-crest input[type=file] { display: none; }
         .tf-h { font-size: 17px; margin: 16px 0 4px; }
         .tf-note { font-size: 12.5px; line-height: 1.45; color: var(--powder);
           text-transform: none; letter-spacing: 0; margin: 0 0 10px; }
         .tf-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
-        .tf-num { width: 52px; flex: none; text-align: center; }
-        .tf-name { flex: 1; min-width: 0; }
-        .tf-pos { width: 74px; flex: none; }
-        .tf-x { flex: none; width: 36px; padding: 0; font-size: 18px; line-height: 1; }
+        .tf-row input.tf-num { width: 50px; flex: 0 0 50px; text-align: center; padding: 8px 2px; }
+        .tf-row input.tf-name { flex: 1 1 auto; width: auto; min-width: 0; padding: 8px; }
+        .tf-row select.tf-pos { width: 72px; flex: 0 0 72px; padding: 8px 2px; }
+        .tf-row button.tf-x { flex: 0 0 34px; width: 34px; padding: 0; font-size: 18px; line-height: 1; }
         .tp-share h3 { font-size: 19px; margin: 2px 0 7px; }
         .tp-share p { font-size: 13.5px; line-height: 1.5; color: var(--powder);
           text-transform: none; letter-spacing: 0; margin: 0 0 14px; }
@@ -9956,13 +9964,14 @@ function DugoutScorecard() {
                                 React.createElement("input", { className: "dg-in", value: f.season, placeholder: "2027 Season",
                                     onChange: (e) => set({ season: e.target.value }) })),
                             React.createElement("div", { className: "tp-edit-row" },
-                                React.createElement("label", null, "Colour",
+                                React.createElement("label", { className: "tp-colour" }, "Colour",
                                     React.createElement("input", { type: "color", className: "dg-in", value: f.color || "#1B57A0",
                                         onChange: (e) => set({ color: e.target.value }) })),
                                 React.createElement("label", { className: "tp-crest" }, "Crest",
-                                    f.logo
-                                        ? React.createElement("img", { src: f.logo, alt: "" })
-                                        : React.createElement("span", null, "tap to add"),
+                                    React.createElement("div", { className: "crest-box" },
+                                        f.logo
+                                            ? React.createElement("img", { src: f.logo, alt: "" })
+                                            : React.createElement("span", null, "tap to add")),
                                     React.createElement("input", { type: "file", accept: "image/*", onChange: onFormLogoPick })),
                                 f.logo && React.createElement("button", { className: "dg ghost", style: { flex: "0 0 auto" }, onClick: () => set({ logo: "" }) }, "Remove"))),
                         React.createElement("h3", { className: "tf-h" }, "Roster"),
