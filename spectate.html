@@ -290,25 +290,82 @@
     };
     // Same perspective the in-app replay uses: the view from behind home plate,
     // so a ball to left field goes up and away rather than sideways.
+    // Fair territory, as seen from behind home plate. FENCE is the outfield
+    // wall; FAIR is everything inside the foul lines up to it. The mow stripes
+    // are wedges radiating from home, which is how a groundskeeper cuts a fan
+    // pattern — it also reads as depth on a small screen.
+    const FAIR = "M100 216 L14 106 Q100 66 186 106 Z";
+    const GRASS = "M100 215 L19 110 Q100 72 181 110 Z";
+    const arcPt = (t) => [
+      14 * (1 - t) * (1 - t) + 200 * t * (1 - t) + 186 * t * t,
+      106 - 80 * t * (1 - t),
+    ];
+    let stripes = "";
+    for (let i = 0; i < 8; i++) {
+      if (i % 2) continue;                       // every other wedge is the light cut
+      const a = arcPt(i / 8), c = arcPt((i + 1) / 8);
+      stripes += `<path d="M100 216 L${a[0].toFixed(1)} ${a[1].toFixed(1)} `
+        + `L${c[0].toFixed(1)} ${c[1].toFixed(1)} Z" fill="#2d8a4f" opacity=".6"/>`;
+    }
     return `<svg class="dia" viewBox="0 0 200 240" aria-label="Field">
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#0d1f45"/><stop offset="1" stop-color="#16305f"/>
+          <stop offset="0" stop-color="#0b1a3c"/><stop offset="1" stop-color="#1b3a6e"/>
         </linearGradient>
         <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#1c5f33"/><stop offset="1" stop-color="#2a7d45"/>
+          <stop offset="0" stop-color="#17512b"/><stop offset="1" stop-color="#1d6134"/>
         </linearGradient>
+        <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#9a6a3f"/><stop offset="1" stop-color="#7d5130"/>
+        </linearGradient>
+        <radialGradient id="vig" cx="50%" cy="78%" r="78%">
+          <stop offset="55%" stop-color="#000" stop-opacity="0"/>
+          <stop offset="100%" stop-color="#000" stop-opacity=".45"/>
+        </radialGradient>
+        <clipPath id="cgrass"><path d="${GRASS}"/></clipPath>
       </defs>
-      <rect x="0" y="0" width="200" height="74" fill="url(#sky)"/>
-      <path d="M0 74 L200 74 L200 240 L0 240 Z" fill="url(#turf)"/>
-      <path d="M-6 74 Q100 58 206 74 L206 84 Q100 68 -6 84 Z" fill="#0b1c3c" opacity=".85"/>
-      <path d="M${HOME_XY[0]} ${HOME_XY[1]} L18 112 Q100 80 182 112 Z" fill="#2f8a4c" opacity=".35"/>
-      <path d="M100 214 L149 168 L100 132 L51 168 Z" fill="#8a5a33"/>
-      <path d="M100 214 L149 168 L100 132 L51 168 Z" fill="none" stroke="rgba(255,255,255,.22)"/>
-      <ellipse cx="100" cy="176" rx="13" ry="7" fill="#8a5a33"/>
-      <path class="ln" d="M100 214 L18 112 M100 214 L182 112" stroke-opacity=".5"/>
+
+      <rect x="0" y="0" width="200" height="78" fill="url(#sky)"/>
+      <path d="M0 78 L200 78 L200 240 L0 240 Z" fill="url(#turf)"/>
+
+      <!-- stands beyond the wall -->
+      <path d="M-6 56 Q100 34 206 56 L206 80 Q100 60 -6 80 Z" fill="#0a1733"/>
+      <path d="M-6 68 Q100 48 206 68" fill="none" stroke="rgba(169,197,232,.13)" stroke-width="1.2"/>
+
+      <!-- warning track, then the grass inside it -->
+      <path d="${FAIR}" fill="#6b4324"/>
+      <path d="${GRASS}" fill="#23743e"/>
+      <g clip-path="url(#cgrass)">${stripes}</g>
+
+      <!-- outfield wall, with the padded top rail -->
+      <path d="M14 106 Q100 66 186 106" fill="none" stroke="#132a52" stroke-width="5.5"/>
+      <path d="M14 104 Q100 64 186 104" fill="none" stroke="#F5C518" stroke-width="1.3" opacity=".65"/>
+      <path d="M14 107 L14 90 M186 107 L186 90" stroke="#F5C518" stroke-width="2"
+            stroke-linecap="round" opacity=".75"/>
+
+      <!-- infield skin, cut by the grass diamond inside it -->
+      <path d="M100 221 L158 164 Q100 80 42 164 Z" fill="url(#skin)"/>
+      <path d="M100 204 L139 168 L100 142 L61 168 Z" fill="#23743e"/>
+      <path d="M100 204 L139 168 L100 142 L61 168 Z" fill="none"
+            stroke="rgba(255,255,255,.10)" stroke-width="1"/>
+
+      <!-- mound and the plate circle -->
+      <ellipse cx="100" cy="176" rx="14" ry="7.5" fill="#9a6a3f"/>
+      <ellipse cx="100" cy="174.5" rx="14" ry="7.5" fill="#a87849" opacity=".5"/>
+      <rect x="96.5" y="174.6" width="7" height="2" rx=".8" fill="#fff" opacity=".85"/>
+      <ellipse cx="100" cy="214" rx="19" ry="10" fill="url(#skin)"/>
+
+      <!-- foul lines and the boxes -->
+      <path d="M100 216 L14 106 M100 216 L186 106" fill="none"
+            stroke="#fff" stroke-width="1.5" opacity=".65"/>
+      <path d="M83 205 L94 205 L93 220 L80 220 Z M117 205 L106 205 L107 220 L120 220 Z"
+            fill="none" stroke="#fff" stroke-width="1" opacity=".4"/>
+
       ${pad(b, "second")}${pad(b, "first")}${pad(b, "third")}
       <polygon class="hp" points="94,210 106,210 106,216 100,221 94,216"/>
+      <path d="M-4 240 L-4 234 Q100 222 204 234 L204 240 Z" fill="#0d1c3e"/>
+      <path d="M-4 234 Q100 222 204 234" fill="none" stroke="rgba(169,197,232,.16)" stroke-width="1"/>
+      <rect x="0" y="0" width="200" height="240" fill="url(#vig)" pointer-events="none"/>
       ${lbl(100, 124, "middle", rname(b.second))}
       ${lbl(160, 172, "start", rname(b.first))}
       ${lbl(40, 172, "end", rname(b.third))}
