@@ -244,10 +244,10 @@
      "flyout F8"), so the landing spot can be read straight off it. Positions
      are laid out on the same 200x140 grid as the diamond.
   ------------------------------------------------------------------------ */
-  const POS_XY = { 1:[160,168], 2:[160,205], 3:[238,152], 4:[203,138], 5:[82,152],
-    6:[117,138], 7:[78,98], 8:[160,86], 9:[242,98] };
-  const HOME_XY = [160, 195];
-  const BASE_XY = { first:[220,160], second:[160,134], third:[100,160] };
+  const POS_XY = { 1:[160,159], 2:[160,207], 3:[236,144], 4:[200,128], 5:[84,144],
+    6:[120,128], 7:[82,88], 8:[160,76], 9:[238,88] };
+  const HOME_XY = [160, 196];
+  const BASE_XY = { first:[219,150], second:[160,118], third:[101,150] };
   const NAME_POS = { P:1, C:2, "1B":3, "2B":4, "3B":5, SS:6, LF:7, CF:8, RF:9 };
   function ballSpot(text){
     const t = String(text || "");
@@ -301,19 +301,20 @@
     // so a ball to left field goes up and away rather than sideways.
     // Fair territory as seen from behind home plate, on a 320x212 field.
     // The foul lines run from the plate THROUGH first and third out to the
-    // poles, which is what makes a diagram read as a ballpark: every base sits
-    // on the line it belongs on.
-    const FAIR  = "M160 197 L18 113 Q160 33 302 113 Z";
-    const GRASS = "M160 196 L24 117 Q160 43 296 117 Z";
+    // poles. The fan is deliberately narrow: a wide one flattens the diamond
+    // into a lozenge, and a ballfield read from behind the plate is taller
+    // than it is wide.
+    const FAIR  = "M160 198 L33 97 Q160 27 287 97 Z";
+    const GRASS = "M160 197 L39 101 Q160 37 281 101 Z";
     const arcPt = (t) => [
-      24 * (1 - t) * (1 - t) + 320 * t * (1 - t) + 296 * t * t,
-      117 - 148 * t * (1 - t),
+      39 * (1 - t) * (1 - t) + 320 * t * (1 - t) + 281 * t * t,
+      101 - 128 * t * (1 - t),
     ];
     let stripes = "";
     for (let i = 0; i < 10; i++) {
       if (i % 2) continue;                       // every other wedge is the light cut
       const a = arcPt(i / 10), c = arcPt((i + 1) / 10);
-      stripes += `<path d="M160 197 L${a[0].toFixed(1)} ${a[1].toFixed(1)} `
+      stripes += `<path d="M160 198 L${a[0].toFixed(1)} ${a[1].toFixed(1)} `
         + `L${c[0].toFixed(1)} ${c[1].toFixed(1)} Z" fill="#2d8a4f" opacity=".6"/>`;
     }
     return `<svg class="dia" viewBox="0 0 320 212" aria-label="Field">
@@ -342,9 +343,9 @@
 
       <!-- stands beyond the wall, then the ground: a curved horizon, because a
            straight one cuts a visible seam across the corners of the frame -->
-      <path d="M-6 40 Q160 -12 326 40 L326 130 Q160 26 -6 130 Z" fill="#0a1733"/>
-      <path d="M-6 62 Q160 6 326 62" fill="none" stroke="rgba(169,197,232,.12)" stroke-width="1.2"/>
-      <path d="M-6 124 Q160 20 326 124 L326 212 L-6 212 Z" fill="url(#turf)"/>
+      <path d="M-6 26 Q160 -30 326 26 L326 118 Q160 8 -6 118 Z" fill="#0a1733"/>
+      <path d="M-6 50 Q160 -8 326 50" fill="none" stroke="rgba(169,197,232,.12)" stroke-width="1.2"/>
+      <path d="M-6 112 Q160 4 326 112 L326 212 L-6 212 Z" fill="url(#turf)"/>
 
       <!-- warning track, then the grass inside it -->
       <path d="${FAIR}" fill="#6b4324"/>
@@ -352,37 +353,37 @@
       <g clip-path="url(#cgrass)">${stripes}</g>
 
       <!-- outfield wall, padded rail, foul poles -->
-      <path d="M18 113 Q160 33 302 113" fill="none" stroke="#132a52" stroke-width="6"/>
-      <path d="M18 110 Q160 30 302 110" fill="none" stroke="#F5C518" stroke-width="1.4" opacity=".6"/>
-      <path d="M18 114 L18 92 M302 114 L302 92" stroke="#F5C518" stroke-width="2.2"
+      <path d="M33 97 Q160 27 287 97" fill="none" stroke="#132a52" stroke-width="6"/>
+      <path d="M33 94 Q160 24 287 94" fill="none" stroke="#F5C518" stroke-width="1.4" opacity=".6"/>
+      <path d="M33 98 L33 74 M287 98 L287 74" stroke="#F5C518" stroke-width="2.2"
             stroke-linecap="round" opacity=".8"/>
 
       <!-- infield skin, with the grass diamond cut inside it -->
-      <path d="M160 200 L231 153 Q160 99 89 153 Z" fill="url(#skin)"/>
-      <path d="M160 185 L211 160 L160 141 L109 160 Z" fill="#23743e"/>
-      <path d="M160 185 L211 160 L160 141 L109 160 Z" fill="none"
+      <path d="M160 202 L230 142 Q160 78 90 142 Z" fill="url(#skin)"/>
+      <path d="M160 187 L211 150 L160 127 L109 150 Z" fill="#23743e"/>
+      <path d="M160 187 L211 150 L160 127 L109 150 Z" fill="none"
             stroke="rgba(255,255,255,.10)" stroke-width="1"/>
 
       <!-- mound and the plate circle -->
-      <ellipse cx="160" cy="168" rx="17" ry="8" fill="#9a6a3f"/>
-      <ellipse cx="160" cy="166.5" rx="17" ry="8" fill="#a87849" opacity=".5"/>
-      <rect x="155.5" y="166.4" width="9" height="2.2" rx=".9" fill="#fff" opacity=".85"/>
-      <ellipse cx="160" cy="195" rx="23" ry="11" fill="url(#skin)"/>
+      <ellipse cx="160" cy="159" rx="17" ry="8" fill="#9a6a3f"/>
+      <ellipse cx="160" cy="157.5" rx="17" ry="8" fill="#a87849" opacity=".5"/>
+      <rect x="155.5" y="157.4" width="9" height="2.2" rx=".9" fill="#fff" opacity=".85"/>
+      <ellipse cx="160" cy="196" rx="23" ry="11" fill="url(#skin)"/>
 
       <!-- foul lines: plate through first and third, out to the poles -->
-      <path d="M160 195 L18 113 M160 195 L302 113" fill="none"
+      <path d="M160 196 L33 97 M160 196 L287 97" fill="none"
             stroke="#fff" stroke-width="1.6" opacity=".7"/>
-      <path d="M136 184 L153 184 L151 206 L131 206 Z M184 184 L167 184 L169 206 L189 206 Z"
+      <path d="M136 186 L153 186 L151 207 L131 207 Z M184 186 L167 186 L169 207 L189 207 Z"
             fill="none" stroke="#fff" stroke-width="1" opacity=".35"/>
 
       ${pad(b, "second")}${pad(b, "first")}${pad(b, "third")}
-      <polygon class="hp" points="153,190 167,190 167,197 160,203 153,197"/>
-      <path d="M-4 212 L-4 205 Q160 196 324 205 L324 212 Z" fill="#0c1a3a"/>
+      <polygon class="hp" points="153,191 167,191 167,198 160,204 153,198"/>
+      <path d="M-4 212 L-4 206 Q160 197 324 206 L324 212 Z" fill="#0c1a3a"/>
       <rect x="0" y="0" width="320" height="212" fill="url(#vig)" pointer-events="none"/>
-      <rect x="0" y="0" width="320" height="62" fill="url(#scrim)" pointer-events="none"/>
-      ${lbl(160, 126, "middle", rname(b.second))}
-      ${lbl(234, 164, "start", rname(b.first))}
-      ${lbl(86, 164, "end", rname(b.third))}
+      <rect x="0" y="0" width="320" height="58" fill="url(#scrim)" pointer-events="none"/>
+      ${lbl(160, 110, "middle", rname(b.second))}
+      ${lbl(233, 154, "start", rname(b.first))}
+      ${lbl(87, 154, "end", rname(b.third))}
       ${trail(lastPlay)}
     </svg>`;
   }
