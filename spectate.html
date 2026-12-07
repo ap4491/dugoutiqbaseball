@@ -167,6 +167,31 @@
     stroke-dasharray:3.5 4.5; opacity:0; animation:thr .3s linear forwards;
     filter:drop-shadow(0 0 3px rgba(0,0,0,.55)); }
   @keyframes thr{ to{ opacity:.95; } }
+
+  /* ---- the pitch ---- */
+  .pball{ fill:#fff; transform-box:fill-box; transform-origin:center;
+    animation:pmove 1.15s cubic-bezier(.4,.02,.7,1) forwards;
+    filter:drop-shadow(0 0 5px rgba(255,255,255,.85)); }
+  @keyframes pmove{
+    0%{ transform:translateY(0) scale(.55); opacity:0; }
+    6%{ opacity:1; }
+    34%{ transform:translateY(41px) scale(1.15); opacity:1; }   /* ~0.39s in flight */
+    78%{ transform:translateY(41px) scale(1.05); opacity:1; }   /* held at the plate */
+    100%{ transform:translateY(41px) scale(1); opacity:0; }     /* then gone */
+  }
+  .pline{ stroke:#fff; stroke-width:2; stroke-linecap:round;
+    stroke-dasharray:41; stroke-dashoffset:41; opacity:0;
+    animation:pdraw .40s linear forwards; }
+  @keyframes pdraw{ 0%{ opacity:0; } 18%{ opacity:.5; } 100%{ stroke-dashoffset:0; opacity:0; } }
+  .pmitt{ fill:none; stroke:#fff; stroke-width:2; opacity:0;
+    transform-box:fill-box; transform-origin:center;
+    animation:pcatch .30s .37s ease-out forwards; }
+  .pmitt.strike{ stroke:var(--amber); }
+  .pmitt.ball{ stroke:var(--powder); }
+  @keyframes pcatch{ 0%{ opacity:.9; transform:scale(.35); } 100%{ opacity:0; transform:scale(1.6); } }
+  /* when a pitch is in flight the batted ball waits for it */
+  .dia.pitched .trail{ animation-delay:.33s; }
+  .dia.pitched .tball{ animation-delay:.93s; }
   @keyframes fly{ to{ stroke-dashoffset:0; } }
   @keyframes land{ to{ opacity:1; } }
 </style>
@@ -204,6 +229,9 @@
   const $ = (id) => document.getElementById(id);
   const code = new URLSearchParams(location.search).get("code") || new URLSearchParams(location.search).get("g") || "";
   let lastUpdated = 0;
+  // The page re-renders on every poll, so animations would replay on a loop.
+  // The pitch only animates when the count or the pitch tally actually moved.
+  let lastPitchKey = "";
 
   function esc(t){ return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
   function dots(n,total,cls){ let s=""; for(let i=0;i<total;i++) s+=`<i class="${i<n?'on':''}"></i>`; return `<div class="crow ${cls||''}"><span>${cls==='o'?'O':cls==='s'?'S':'B'}</span>${s}</div>`; }
@@ -318,7 +346,7 @@
     return `<path class="trail" d="M${hx} ${hy} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x} ${y}"/>`
       + `<circle class="tball" cx="${x}" cy="${y}" r="4"/>`;
   }
-  function diamond(b, lastPlay){
+  function diamond(b, lastPlay, pitched){
     const on = (x) => (x ? "on" : "");
     const lbl = (x, y, a, n) => (n ? `<text class="rn" x="${x}" y="${y}" text-anchor="${a}">${esc(n)}</text>` : "");
     const pad = (p, k) => {
@@ -344,7 +372,15 @@
       stripes += `<path d="M160 198 L${a[0].toFixed(1)} ${a[1].toFixed(1)} `
         + `L${c[0].toFixed(1)} ${c[1].toFixed(1)} Z" fill="#2d8a4f" opacity=".6"/>`;
     }
-    return `<svg class="dia" viewBox="0 0 320 212" aria-label="Field">
+    // A pitch: the ball leaves the rubber and arrives at the plate, with the
+    // mitt flash tinted by the call. 44 user units is mound to plate.
+    const call = /^ball\b/i.test(lastPlay || "") ? "ball"
+      : /^(strike|foul|swinging|looking)/i.test(lastPlay || "") ? "strike" : "";
+    const pitchFx = pitched ? `
+      <line class="pline" x1="160" y1="150" x2="160" y2="191"/>
+      <circle class="pball" cx="160" cy="150" r="3.1"/>
+      <circle class="pmitt ${call}" cx="160" cy="193" r="6"/>` : "";
+    return `<svg class="dia${pitched ? " pitched" : ""}" viewBox="0 0 320 212" aria-label="Field">
       <defs>
         <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#0a1836"/><stop offset="1" stop-color="#1d3f74"/>
@@ -414,6 +450,7 @@
       ${lbl(160, 84, "middle", rname(b.second))}
       ${lbl(253, 139, "start", rname(b.first))}
       ${lbl(67, 139, "end", rname(b.third))}
+      ${pitchFx}
       ${trail(lastPlay)}
       ${throwsFor(lastPlay)}
     </svg>`;
@@ -513,6 +550,9 @@
   function render(s){
     lastSnap = s;
     drawTabs();
+    const pitchKey = `${s.inning}|${s.half}|${s.pitches}|${s.balls}|${s.strikes}|${s.outs}`;
+    const pitched = !!lastPitchKey && pitchKey !== lastPitchKey && !s.over;
+    lastPitchKey = pitchKey;
     const vid = document.getElementById("video");
     if (vid) vid.style.display = stab === "live" ? "" : "none";
     if (stab === "box"){ $("content").innerHTML = boxHTML(s); tickStatus(); return; }
@@ -529,9 +569,9 @@
       tickStatus();
       return;
     }
-    renderLive(s);
+    renderLive(s, pitched);
   }
-  function renderLive(s){
+  function renderLive(s, pitched){
     scorebar(s);
     updateVideo(s.video);
     const fw0 = $("feedwrap");
@@ -543,7 +583,7 @@
     $("content").innerHTML = `
       <div class="card">
         <div class="field">
-          ${diamond(s.bases||{}, s.lastPlay || "")}
+          ${diamond(s.bases||{}, s.lastPlay || "", pitched)}
           <div class="fld-l">${dots(s.balls,3,'')}${dots(s.strikes,2,'s')}${dots(s.outs,2,'o')}</div>
           <div class="fld-r">PITCHES<b>${s.pitches!=null?s.pitches:0}</b></div>
         </div>
