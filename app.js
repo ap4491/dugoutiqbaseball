@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "267"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "268"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -5417,7 +5417,73 @@ function DugoutScorecard() {
     const [teamLinks, setTeamLinks] = useState(() => loadLinksLS());
     const [teamPage, setTeamPage] = useState(null); // club id whose page is open
     const [teamTab, setTeamTab] = useState("schedule");
-    const [teamEdit, setTeamEdit] = useState(null); // {id, name, color} while the Edit panel is open
+    // The add/edit-a-club screen. id === null means a club that doesn't exist yet.
+    const [teamForm, setTeamForm] = useState(null);
+    const blankTeamForm = (t) => ({
+        id: t ? t.id : null,
+        name: t ? t.name : "",
+        color: (t && t.color) || "#1B57A0",
+        logo: (t && t.logo) || "",
+        season: (t && (t.seasons[t.seasons.length - 1] || {}).label) || `${new Date().getFullYear()} Season`,
+        roster: t && t.roster.length ? t.roster.map((p) => ({ num: p.num || "", name: p.name || "", pos: p.pos || "" }))
+            : [{ num: "", name: "", pos: "" }],
+    });
+    const onFormLogoPick = (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                const max = 96;
+                const scale = Math.min(max / img.width, max / img.height, 1);
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const cv = document.createElement("canvas");
+                cv.width = w; cv.height = h;
+                cv.getContext("2d").drawImage(img, 0, 0, w, h);
+                try { setTeamForm((f) => (f ? Object.assign({}, f, { logo: cv.toDataURL("image/png") }) : f)); } catch (_a) { }
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    };
+    const saveTeamForm = () => {
+        const f = teamForm;
+        if (!f) return;
+        const nm2 = (f.name || "").trim();
+        if (!nm2) { alert("The club needs a name."); return; }
+        const roster = (f.roster || [])
+            .filter((p) => (p.name || "").trim())
+            .map((p) => ({ num: String(p.num || "").trim(), name: p.name.trim(), pos: p.pos || "" }));
+        const label = (f.season || "").trim() || `${new Date().getFullYear()} Season`;
+        let openId = f.id;
+        let next;
+        if (f.id) {
+            next = teams2.map((x) => {
+                if (x.id !== f.id) return x;
+                const seasons = x.seasons.length
+                    ? x.seasons.map((sn, i) => (i === x.seasons.length - 1 ? Object.assign({}, sn, { label }) : sn))
+                    : [{ id: "s" + Date.now(), label }];
+                return Object.assign({}, x, { name: nm2, color: f.color || "", logo: f.logo || "", roster, seasons });
+            });
+        } else {
+            const t = freshTeam(nm2);
+            t.color = f.color || "";
+            t.logo = f.logo || "";
+            t.roster = roster;
+            t.seasons = [{ id: "s" + Date.now(), label }];
+            t.isMine = true;
+            openId = t.id;
+            next = teams2.concat([t]);
+        }
+        setTeams2(next);
+        persistTeams(next);
+        setTeamForm(null);
+        setTeamPage(openId);
+        setTeamTab("schedule");
+    };
     // One place to change a club, so every writer persists the same way.
     const patchTeam = (id, patch) => {
         const next = teams2.map((x) => (x.id === id ? Object.assign({}, x, patch) : x));
@@ -8421,6 +8487,14 @@ function DugoutScorecard() {
           background: rgba(255,255,255,.07); }
         .tp-crest span { font-size: 12px; color: var(--powder); text-transform: none; letter-spacing: 0; }
         .tp-crest input { display: none; }
+        .tf-h { font-size: 17px; margin: 16px 0 4px; }
+        .tf-note { font-size: 12.5px; line-height: 1.45; color: var(--powder);
+          text-transform: none; letter-spacing: 0; margin: 0 0 10px; }
+        .tf-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; }
+        .tf-num { width: 52px; flex: none; text-align: center; }
+        .tf-name { flex: 1; min-width: 0; }
+        .tf-pos { width: 74px; flex: none; }
+        .tf-x { flex: none; width: 36px; padding: 0; font-size: 18px; line-height: 1; }
         .tp-share h3 { font-size: 19px; margin: 2px 0 7px; }
         .tp-share p { font-size: 13.5px; line-height: 1.5; color: var(--powder);
           text-transform: none; letter-spacing: 0; margin: 0 0 14px; }
@@ -8661,7 +8735,7 @@ function DugoutScorecard() {
                         mine.length === 0 && React.createElement("div", { className: "home-hero" },
                             React.createElement("h2", null, "Scoring the same team all season?"),
                             React.createElement("p", null, "Save the team once. Its roster, crest, schedule and season stats carry through the year, and parents can follow along."),
-                            React.createElement("button", { className: "dg gold home-cta", onClick: () => setHomeMode(false) }, "Add your team")),
+                            React.createElement("button", { className: "dg gold home-cta", onClick: () => setTeamForm(blankTeamForm(null)) }, "Add your team")),
                         mine.map((t) => {
                             const nx = nextFor(t);
                             const k = lcName(t.name);
@@ -8684,7 +8758,7 @@ function DugoutScorecard() {
                                     // to the schedule rather than leaving a dead card
                                     : React.createElement("button", { className: "dg ghost tm-go", onClick: () => { setTeamPage(t.id); setTeamTab("schedule"); } }, "Add games to the schedule"));
                         }),
-                        mine.length > 0 && React.createElement("button", { className: "dg ghost home-alt", style: { marginBottom: 10 }, onClick: () => setHomeMode(false) }, "+ Add another team"),
+                        mine.length > 0 && React.createElement("button", { className: "dg ghost home-alt", style: { marginBottom: 10 }, onClick: () => setTeamForm(blankTeamForm(null)) }, "+ Add another team"),
                         React.createElement("button", { className: "dg ghost home-alt", onClick: () => setHomeMode(false) }, "Score a one-off game"),
 
                         React.createElement("h3", { className: "home-sec" }, "Events"),
@@ -9862,6 +9936,51 @@ function DugoutScorecard() {
                         React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginTop: 10 } },
                             React.createElement("button", { className: "dg hit", onClick: () => retagGame(rec, f.ev, f.type, f.stage, f.gnum) }, "Save tag"),
                             React.createElement("button", { className: "dg ghost", onClick: () => setRetag(null) }, "Cancel"))))); })(),
+            // Add or edit a club. A full screen of its own: "Add your team" used
+            // to drop into the game-setup screen, which is for scoring a game,
+            // not for saving a club you keep all season.
+            teamForm && (() => {
+                const f = teamForm;
+                const set = (patch) => setTeamForm(Object.assign({}, f, patch));
+                const setRow = (i, patch) => set({ roster: f.roster.map((p, j) => (j === i ? Object.assign({}, p, patch) : p)) });
+                return React.createElement("div", { className: "tp-screen" },
+                    React.createElement("div", { className: "tp-body" },
+                        React.createElement("div", { className: "tp-head" },
+                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamForm(null) }, "\u2039 Back"),
+                            React.createElement("b", null, f.id ? "Edit club" : "New club")),
+                        React.createElement("div", { className: "tp-edit" },
+                            React.createElement("label", null, "Club name",
+                                React.createElement("input", { className: "dg-in", value: f.name, placeholder: "Barrington Bluejays",
+                                    onChange: (e) => set({ name: e.target.value }), autoFocus: !f.id })),
+                            React.createElement("label", null, "Season",
+                                React.createElement("input", { className: "dg-in", value: f.season, placeholder: "2027 Season",
+                                    onChange: (e) => set({ season: e.target.value }) })),
+                            React.createElement("div", { className: "tp-edit-row" },
+                                React.createElement("label", null, "Colour",
+                                    React.createElement("input", { type: "color", className: "dg-in", value: f.color || "#1B57A0",
+                                        onChange: (e) => set({ color: e.target.value }) })),
+                                React.createElement("label", { className: "tp-crest" }, "Crest",
+                                    f.logo
+                                        ? React.createElement("img", { src: f.logo, alt: "" })
+                                        : React.createElement("span", null, "tap to add"),
+                                    React.createElement("input", { type: "file", accept: "image/*", onChange: onFormLogoPick })),
+                                f.logo && React.createElement("button", { className: "dg ghost", style: { flex: "0 0 auto" }, onClick: () => set({ logo: "" }) }, "Remove"))),
+                        React.createElement("h3", { className: "tf-h" }, "Roster"),
+                        React.createElement("p", { className: "tf-note" }, "Numbers and positions are optional \u2014 a name is enough to start. You can change all of this later."),
+                        f.roster.map((p, i) => React.createElement("div", { className: "tf-row", key: i },
+                            React.createElement("input", { className: "dg-in tf-num", value: p.num, placeholder: "#", inputMode: "numeric",
+                                onChange: (e) => setRow(i, { num: e.target.value }) }),
+                            React.createElement("input", { className: "dg-in tf-name", value: p.name, placeholder: `Player ${i + 1}`,
+                                onChange: (e) => setRow(i, { name: e.target.value }) }),
+                            React.createElement("select", { className: "dg-sel tf-pos", value: p.pos,
+                                onChange: (e) => setRow(i, { pos: e.target.value }) },
+                                POSITIONS.map((v) => React.createElement("option", { key: v, value: v }, v || "POS"))),
+                            React.createElement("button", { className: "dg ghost tf-x", onClick: () => set({ roster: f.roster.filter((_, j) => j !== i) }) }, "\u00d7"))),
+                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 6, borderStyle: "dashed" },
+                            onClick: () => set({ roster: f.roster.concat([{ num: "", name: "", pos: "" }]) }) }, "+ Add a player"),
+                        React.createElement("button", { className: "dg gold", style: { width: "100%", marginTop: 16, fontSize: 17, padding: "14px 0" },
+                            onClick: saveTeamForm }, f.id ? "Save club" : "Save club and open it")));
+            })(),
             teamPage && (() => {
                 const t = teams2.find((x) => x.id === teamPage);
                 if (!t)
@@ -9896,27 +10015,7 @@ function DugoutScorecard() {
                         React.createElement("div", { className: "tp-head" },
                             React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamPage(null) }, "\u2039 Home"),
                             React.createElement("b", null, t.name),
-                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamEdit(teamEdit && teamEdit.id === t.id ? null : { id: t.id, name: t.name, color: t.color || "#1B57A0" }) }, teamEdit && teamEdit.id === t.id ? "Done" : "Edit")),
-                        teamEdit && teamEdit.id === t.id && React.createElement("div", { className: "tp-edit" },
-                            React.createElement("label", null, "Club name",
-                                React.createElement("input", { className: "dg-in", value: teamEdit.name, onChange: (e) => setTeamEdit(Object.assign({}, teamEdit, { name: e.target.value })) })),
-                            React.createElement("div", { className: "tp-edit-row" },
-                                React.createElement("label", null, "Colour",
-                                    React.createElement("input", { type: "color", className: "dg-in", value: teamEdit.color || "#1B57A0", onChange: (e) => setTeamEdit(Object.assign({}, teamEdit, { color: e.target.value })) })),
-                                React.createElement("label", { className: "tp-crest" }, "Crest",
-                                    t.logo
-                                        ? React.createElement("img", { src: t.logo, alt: "" })
-                                        : React.createElement("span", null, "none"),
-                                    React.createElement("input", { type: "file", accept: "image/*", onChange: (e) => onTeamLogoPick(t.id, e) }))),
-                            React.createElement("div", { className: "tp-edit-row" },
-                                React.createElement("button", { className: "dg gold", onClick: () => {
-                                        const nm = (teamEdit.name || "").trim();
-                                        if (!nm) { alert("The club needs a name."); return; }
-                                        patchTeam(t.id, { name: nm, color: teamEdit.color || "" });
-                                        setTeamEdit(null);
-                                    } }, "Save"),
-                                React.createElement("button", { className: "dg ghost", onClick: () => setTeamEdit(null) }, "Cancel"),
-                                t.logo && React.createElement("button", { className: "dg ghost", onClick: () => patchTeam(t.id, { logo: "" }) }, "Remove crest"))),
+                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamForm(blankTeamForm(t)) }, "Edit")),
                         React.createElement("div", { className: "tp-season" },
                             React.createElement("b", null, (t.seasons[t.seasons.length - 1] || {}).label || "Season"),
                             React.createElement("button", { className: "dg ghost", style: { padding: "6px 12px", fontSize: 12 }, onClick: () => {
@@ -9997,7 +10096,8 @@ function DugoutScorecard() {
                                     React.createElement("span", { className: "tp-when" }, p.num ? "#" + p.num : ""),
                                     React.createElement("span", { className: "tp-opp" }, p.name),
                                     React.createElement("span", { className: "tp-res" }, p.pos || ""))),
-                            React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, marginTop: 8 } }, `${t.roster.length} players`)),
+                            React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, marginTop: 8 } }, `${t.roster.length} players`),
+                            React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 10 }, onClick: () => setTeamForm(blankTeamForm(t)) }, t.roster.length ? "Edit the roster" : "Add players")),
                         teamTab === "share" && (() => {
                             const label = (t.seasons[t.seasons.length - 1] || {}).label || t.name;
                             const url = `${location.origin}/hub.html?event=${encodeURIComponent(label)}`;
