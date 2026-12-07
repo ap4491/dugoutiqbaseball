@@ -250,7 +250,25 @@
       : games;
     if (!list.length){
       $("content").innerHTML = '<div class="msg">No games are being shared right now.<br>' +
-        'They appear here while a scorer has the live link switched on.</div>';
+        'They appear here while a scorer has the live link switched on.' +
+        '<div id="diag" style="font-size:11px;opacity:.7;margin-top:14px">Checking the scores service…</div></div>';
+      // An empty hub has two very different causes: nothing posted, or the
+      // store behind it is unreachable. Ask the service which one it is.
+      (async () => {
+        const d = $("diag"); if (!d) return;
+        try {
+          const r = await fetch("/.netlify/functions/game?ping=1", { cache: "no-store" });
+          if (!r.ok) { d.innerHTML = 'Scores service: <b>HTTP ' + r.status + '</b> — the relay isn’t answering.'; return; }
+          const p = await r.json();
+          if (!p || !p.ok) { d.textContent = "Scores service answered, but not with a result."; return; }
+          if (p.listed === -2) d.innerHTML = 'Scores service is up, but <b>its storage can’t be read</b> — check the Netlify Blobs credentials.';
+          else if (p.listed === 0) d.textContent = "Scores service is up and the index is genuinely empty — nothing has been posted.";
+          else if (games.length === 0) d.innerHTML = 'Scores service holds <b>' + p.listed + '</b> entries, but none are current enough to list.';
+          else d.innerHTML = 'Scores service holds <b>' + p.listed + '</b> entries; none match this event filter.';
+        } catch (e) {
+          d.innerHTML = 'Couldn’t reach the scores service — ' + esc(String((e && e.message) || e));
+        }
+      })();
       return;
     }
     // A season can run to a hundred games. Open on what's near today and offer
@@ -398,6 +416,10 @@
       if (d && d.ok && Array.isArray(d.games)){
         lastUpdated = Date.now();
         route(d.games);
+        if (d.warn && !d.games.length) {
+          const dg = $("diag");
+          if (dg) dg.innerHTML = 'Scores service problem: <b>' + esc(String(d.warn)) + '</b>';
+        }
         const shown = evName
           ? d.games.filter((g) => String(g.ev || "").toLowerCase().includes(evName.toLowerCase()))
           : d.games;
