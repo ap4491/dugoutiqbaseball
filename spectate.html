@@ -385,11 +385,16 @@
     // an error names the fielder who misplayed it
     m = t.match(/\bE([1-9])(?:f|th)?\b/);
     if (m) return POS_XY[+m[1]];
-    // over the fence
+    // Over the fence. These land just beyond the wall at the matching point
+    // of the arc — they were still on the old 200-wide grid, which put a
+    // right-field shot in dead centre and a centre-field shot in left-centre.
+    // Check the gaps first: "left center" also matches /left/.
     if (/home run|over the/i.test(t)) {
-      if (/\bLF\b|left/i.test(t)) return [30, 8];
-      if (/\bRF\b|right/i.test(t)) return [170, 8];
-      return [100, 4];
+      if (/\bLCF\b|left.?cent/i.test(t)) return [116, 36];
+      if (/\bRCF\b|right.?cent/i.test(t)) return [204, 36];
+      if (/\bLF\b|left/i.test(t)) return [84, 50];
+      if (/\bRF\b|right/i.test(t)) return [236, 50];
+      return [160, 32];                                   // straightaway centre
     }
     return null;
   }
