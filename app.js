@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "270"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "271"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -8626,6 +8626,10 @@ function DugoutScorecard() {
           line-height: 1.6; background: #18295A; color: var(--white); border: 1px solid var(--line);
           border-radius: 10px; padding: 11px 12px; box-sizing: border-box; }
         button.dg.danger-btn { border-color: var(--red); color: #FF8C84; background: transparent; }
+        button.gcard { width: 100%; text-align: left; cursor: pointer;
+          font-family: 'Saira Condensed', sans-serif; color: var(--white); }
+        button.gcard:active { transform: scale(.995); }
+        .gc-go { flex: none; margin-left: 8px; font-size: 20px; line-height: 1; color: var(--powder); }
         .tf-h { font-size: 17px; margin: 16px 0 4px; }
         .tf-note { font-size: 12.5px; line-height: 1.45; color: var(--powder);
           text-transform: none; letter-spacing: 0; margin: 0 0 10px; }
@@ -10255,8 +10259,10 @@ function DugoutScorecard() {
 
                         teamTab === "schedule" && (() => {
                             const crest = (n) => teamCrest(n, true);
+                            // The whole row opens the game sheet — tapping a card and
+                            // having nothing happen is the obvious thing to try first.
                             const gcard = (key, dateStr, timeStr, opp, atHome, venue, right, onGo) =>
-                                React.createElement("div", { className: "gcard", key },
+                                React.createElement(onGo ? "button" : "div", { className: "gcard", key, onClick: onGo || undefined },
                                     React.createElement("span", { className: "gc-when" }, dateStr,
                                         timeStr ? React.createElement("i", null, timeStr) : null),
                                     (() => { const c = crest(opp);
@@ -10267,7 +10273,7 @@ function DugoutScorecard() {
                                         React.createElement("b", null, atHome ? "vs " : "at ", opp || "TBD"),
                                         venue ? React.createElement("i", null, venue) : null),
                                     right,
-                                    onGo ? React.createElement("button", { className: "dg ghost", style: { padding: "7px 11px", fontSize: 12, marginLeft: 8 }, onClick: onGo }, "Open") : null);
+                                    onGo ? React.createElement("span", { className: "gc-go" }, "\u203a") : null);
                             const monthOf = (d) => { const x = d ? new Date(d + "T12:00:00") : null;
                                 return x ? x.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "Unscheduled"; };
                             const dayOf = (d) => { const x = d ? new Date(d + "T12:00:00") : null;
