@@ -82,19 +82,52 @@ exports.handler = async (event) => {
 
   const siteID = process.env.BLOBS_SITE_ID || process.env.SITE_ID;
   const token = process.env.BLOBS_TOKEN;
-  if (!siteID || !token)
-    return json(500, { ok: false, message: "Missing BLOBS_SITE_ID or BLOBS_TOKEN env var" });
+
+  // Netlify wires Blobs into a function automatically. Explicit credentials are
+  // only a fallback — and a stale token is WORSE than none, because it
+  // overrides the working automatic setup and every read throws. So probe:
+  // whichever way can actually list a store is the way we use.
+  const mkStore = (name, how) =>
+    how === "auto" ? getStore(name) : getStore({ name, siteID, token });
+  const modeErr = {};
+  let mode = null;
+  for (const how of (siteID && token ? ["auto", "manual"] : ["auto"])) {
+    try { await mkStore("dugoutiq-public", how).list(); mode = how; break; }
+    catch (e) { modeErr[how] = (e && e.message) || String(e); }
+  }
+
+  // ?ping=1 must answer even when nothing works — it is the only way to see why.
+  if (event.httpMethod === "GET" && (event.queryStringParameters || {}).ping) {
+    let n = -2, cn = -2;
+    if (mode) {
+      try { const l = await mkStore("dugoutiq-public", mode).list(); n = (l && l.blobs ? l.blobs.length : 0); } catch (e) { n = -2; }
+      try { const c = await mkStore("dugoutiq-crests", mode).list(); cn = (c && c.blobs ? c.blobs.length : 0); } catch (e) { cn = -2; }
+    }
+    return json(200, {
+      ok: true, ping: true, listed: n, crests: cn, node: process.version,
+      mode: mode || "none",
+      hasSiteID: !!siteID, hasToken: !!token,
+      autoErr: modeErr.auto || null, manualErr: modeErr.manual || null,
+    });
+  }
+
+  if (!mode)
+    return json(500, {
+      ok: false,
+      message: "Blob storage unreachable. auto: " + (modeErr.auto || "n/a")
+             + " | manual: " + (modeErr.manual || (siteID && token ? "n/a" : "no credentials set")),
+    });
 
   let store, pub, crests = null;
   try {
-    store = getStore({ name: "dugoutiq-live", siteID, token });
-    pub = getStore({ name: "dugoutiq-public", siteID, token });
+    store = mkStore("dugoutiq-live", mode);
+    pub = mkStore("dugoutiq-public", mode);
   } catch (e) {
     return json(500, { ok: false, message: "Store init failed: " + e.message });
   }
 
   // Crests are a nicety: if this store is unavailable the hub must still work.
-  try { crests = getStore({ name: "dugoutiq-crests", siteID, token }); } catch (e) { crests = null; }
+  try { crests = mkStore("dugoutiq-crests", mode); } catch (e) { crests = null; }
 
   try {
     if (event.httpMethod === "POST") {
@@ -145,15 +178,8 @@ exports.handler = async (event) => {
     if (event.httpMethod === "GET") {
       const q = event.queryStringParameters || {};
 
-      // ?ping=1 — proves the function is alive and reports what's in the index,
-      // without reading a single blob. If this works and ?list=1 hangs, the
-      // problem is the volume of reads, not the function.
-      if (q.ping) {
-        let n = -1, cn = -1;
-        try { const l = await pub.list(); n = (l && l.blobs ? l.blobs.length : 0); } catch (e) { n = -2; }
-        try { const c = crests ? await crests.list() : null; cn = c && c.blobs ? c.blobs.length : -1; } catch (e) { cn = -2; }
-        return json(200, { ok: true, ping: true, listed: n, crests: cn, node: process.version });
-      }
+      // ?ping=1 is handled before the storage probe above, so that it still
+      // answers (and explains itself) when storage is unreachable.
 
       if (q.list) {
         let listing;
