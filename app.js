@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "269"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "270"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -5417,6 +5417,104 @@ function DugoutScorecard() {
     const [teamLinks, setTeamLinks] = useState(() => loadLinksLS());
     const [teamPage, setTeamPage] = useState(null); // club id whose page is open
     const [teamTab, setTeamTab] = useState("schedule");
+    // The game sheet opened from a club's schedule. id === null is a new game.
+    const [fxSheet, setFxSheet] = useState(null);
+    const rosterToText = (lineup) => (lineup || [])
+        .map((p) => `${String(p.num || "").trim()} ${String(p.name || "").trim()}`.trim())
+        .filter(Boolean).join("\n");
+    const textToRoster = (txt) => String(txt || "").split("\n")
+        .map((ln) => ln.trim()).filter(Boolean)
+        .map((ln) => { const m = ln.match(/^(\d+)\s+(.*)$/);
+            return m ? { num: m[1], name: m[2].trim(), pos: "" } : { num: "", name: ln, pos: "" }; })
+        .filter((p) => p.name);
+    const openFxSheet = (club, row) => {
+        const kk = lcName(club.name);
+        const opp = row ? (lcName(row.home) === kk ? row.away : row.home) : "";
+        const cr = opp ? teamCrest(opp, true) : { color: "", logo: "" };
+        const saved = opp ? rosters.find((r) => lc(r.name) === lc(opp)) : null;
+        setFxSheet({
+            clubId: club.id,
+            id: row ? row.id : null,
+            opp: opp || "",
+            date: (row && row.date) || gameDate,
+            time: (row && row.time) || "",
+            atHome: row ? lcName(row.home) === kk : true,
+            field: (row && row.field) || "",
+            type: (row && row.kind === "tournament") ? "tournament" : ((row && row.gtype) || "season"),
+            event: (row && row.event) || "",
+            logo: cr.logo || "", color: cr.color || "",
+            roster: saved ? rosterToText(saved.lineup) : "",
+            rosterKnown: saved ? (saved.lineup || []).length : 0,
+            finalMode: "none", aRuns: "", hRuns: "",
+        });
+    };
+    const onSheetLogoPick = (e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                const max = 96;
+                const scale = Math.min(max / img.width, max / img.height, 1);
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const cv = document.createElement("canvas");
+                cv.width = w; cv.height = h;
+                cv.getContext("2d").drawImage(img, 0, 0, w, h);
+                try { setFxSheet((f) => (f ? Object.assign({}, f, { logo: cv.toDataURL("image/png") }) : f)); } catch (_a) { }
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    };
+    const saveFxSheet = (andScore) => {
+        const f = fxSheet;
+        if (!f) return null;
+        const club = teams2.find((x) => x.id === f.clubId);
+        if (!club) { setFxSheet(null); return null; }
+        const opp = (f.opp || "").trim() || "TBD";
+        // the opponent's crest and roster live under their name, so every game
+        // against them picks them up without typing it again
+        if (f.logo || f.color || f.roster.trim()) {
+            const lineup = textToRoster(f.roster);
+            const prev = rosters.find((r) => lc(r.name) === lc(opp));
+            const entry = { name: opp, color: f.color || (prev && prev.color) || "",
+                logo: f.logo || (prev && prev.logo) || "",
+                lineup: lineup.length ? lineup : ((prev && prev.lineup) || []) };
+            const nextR = [entry, ...rosters.filter((r) => lc(r.name) !== lc(opp))].slice(0, 60);
+            setRosters(nextR);
+            persistRosters(nextR);
+        }
+        const row = {
+            id: f.id || (Date.now() + Math.floor(Math.random() * 999)),
+            code: (f.id && (schedule.find((r) => r.id === f.id) || {}).code)
+                || ("S" + Math.random().toString(36).slice(2, 7).toUpperCase()),
+            away: f.atHome ? opp : club.name,
+            home: f.atHome ? club.name : opp,
+            date: f.date || "", time: f.time || "", field: (f.field || "").trim(),
+            stage: "", gnum: (f.id && (schedule.find((r) => r.id === f.id) || {}).gnum) || "",
+            event: (f.event || "").trim(), played: false,
+            kind: f.type === "tournament" ? "tournament" : "season",
+            gtype: f.type,
+        };
+        const next = f.id ? schedule.map((r) => (r.id === f.id ? Object.assign({}, r, row) : r))
+            : schedule.concat([row]);
+        saveSchedule(next);
+        // a game you didn't score: keep the final for the record and the standings
+        if (!andScore && f.finalMode === "score" && (f.aRuns !== "" || f.hRuns !== "")) {
+            saveManualResult({
+                awayName: row.away, homeName: row.home,
+                awayRuns: Number(f.aRuns) || 0, homeRuns: Number(f.hRuns) || 0,
+                date: row.date, time: row.time, field: row.field,
+                gameType: row.kind, eventName: row.event, pitchers: [],
+            });
+            saveSchedule(next.map((r) => (r.id === row.id ? Object.assign({}, r, { played: true }) : r)));
+        }
+        setFxSheet(null);
+        return row;
+    };
     // The add/edit-a-club screen. id === null means a club that doesn't exist yet.
     const [teamForm, setTeamForm] = useState(null);
     const blankTeamForm = (t) => ({
@@ -8495,6 +8593,39 @@ function DugoutScorecard() {
         .tp-edit label.tp-crest .crest-box span { font-size: 10.5px; line-height: 1.15; text-align: center;
           color: var(--powder); text-transform: none; letter-spacing: 0; }
         .tp-edit label.tp-crest input[type=file] { display: none; }
+        .fx-lab { display: block; font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
+          color: var(--powder); margin: 0 0 12px; }
+        .fx-lab input.fx-in { display: block; width: 100%; margin-top: 5px;
+          text-transform: none; letter-spacing: 0; padding: 11px 10px; font-size: 16px; }
+        .fx-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .fx-two .dg { width: 100%; padding: 14px 6px; border-radius: 12px; font-size: 15px; }
+        .fx-seg { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+        .fx-seg button { padding: 11px 16px; border-radius: 11px; font-size: 14px; font-weight: 700;
+          border: 1px solid var(--line); background: transparent; color: var(--white);
+          font-family: 'Saira Condensed', sans-serif; cursor: pointer;
+          text-transform: none; letter-spacing: 0; }
+        .fx-seg button.on { background: var(--amberw); border-color: var(--amberw); color: #16213F; }
+        .fx-crest { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+        .fx-thumb { display: flex; align-items: center; justify-content: center; cursor: pointer;
+          width: 62px; height: 62px; flex: none; border: 1px solid var(--line); border-radius: 12px;
+          background: rgba(255,255,255,.05); overflow: hidden; }
+        .fx-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+        .fx-thumb span { font-size: 10px; color: var(--powder); }
+        .fx-thumb input { display: none; }
+        .fx-crest label.fx-pick, .fx-crest button.fx-pick {
+          display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
+          padding: 11px 14px; border-radius: 11px; font-size: 14px; font-weight: 700;
+          border: 1px solid var(--line); background: transparent; color: var(--white);
+          font-family: 'Saira Condensed', sans-serif; text-transform: none; letter-spacing: 0; }
+        .fx-crest label.fx-pick input { display: none; }
+        .fx-crest label.fx-pick i { width: 17px; height: 17px; border-radius: 5px; display: inline-block; }
+        .fx-rosthead { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 7px; }
+        .fx-rosthead span { flex: 1; font-size: 12.5px; line-height: 1.4; color: var(--powder); }
+        .fx-rosthead .dg { flex: none; padding: 9px 14px; font-size: 13px; border-radius: 10px; }
+        textarea.fx-rost { width: 100%; font-family: 'Saira Condensed', sans-serif; font-size: 16px;
+          line-height: 1.6; background: #18295A; color: var(--white); border: 1px solid var(--line);
+          border-radius: 10px; padding: 11px 12px; box-sizing: border-box; }
+        button.dg.danger-btn { border-color: var(--red); color: #FF8C84; background: transparent; }
         .tf-h { font-size: 17px; margin: 16px 0 4px; }
         .tf-note { font-size: 12.5px; line-height: 1.45; color: var(--powder);
           text-transform: none; letter-spacing: 0; margin: 0 0 10px; }
@@ -9947,6 +10078,87 @@ function DugoutScorecard() {
             // Add or edit a club. A full screen of its own: "Add your team" used
             // to drop into the game-setup screen, which is for scoring a game,
             // not for saving a club you keep all season.
+            // The game sheet: everything about one fixture in one place, opened
+            // by tapping it on a club's schedule.
+            fxSheet && (() => {
+                const f = fxSheet;
+                const set = (patch) => setFxSheet(Object.assign({}, f, patch));
+                const club = teams2.find((x) => x.id === f.clubId);
+                const seg = (val, opts, key) => React.createElement("div", { className: "fx-seg" },
+                    opts.map(([v, lbl]) => React.createElement("button", { key: v,
+                        className: val === v ? "on" : "",
+                        onClick: () => set({ [key]: v }) }, lbl)));
+                return React.createElement("div", { className: "tp-screen" },
+                    React.createElement("div", { className: "tp-body" },
+                        React.createElement("div", { className: "tp-head" },
+                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setFxSheet(null) }, "\u2039 Back"),
+                            React.createElement("b", null, `${f.atHome ? "vs" : "at"} ${f.opp || "TBD"}`)),
+                        React.createElement("button", { className: "dg gold", style: { width: "100%", fontSize: 17, padding: "15px 0", marginBottom: 16 },
+                            onClick: () => { const row = saveFxSheet(true); if (row) { setTeamPage(null); scoreFixture(row); } } }, "Score this game"),
+
+                        React.createElement("label", { className: "fx-lab" }, "Opponent",
+                            React.createElement("input", { className: "dg-in fx-in", value: f.opp, placeholder: "Club name",
+                                onChange: (e) => set({ opp: e.target.value }),
+                                onBlur: (e) => { const cr = teamCrest(e.target.value.trim(), true);
+                                    const sv = rosters.find((r) => lc(r.name) === lc(e.target.value.trim()));
+                                    set({ opp: e.target.value, logo: f.logo || cr.logo || "", color: f.color || cr.color || "",
+                                        roster: f.roster || (sv ? rosterToText(sv.lineup) : ""),
+                                        rosterKnown: sv ? (sv.lineup || []).length : 0 }); } })),
+                        React.createElement("div", { className: "fx-two" },
+                            React.createElement("label", { className: "fx-lab" }, "Date",
+                                React.createElement("input", { type: "date", className: "dg-in fx-in", value: f.date,
+                                    onChange: (e) => set({ date: e.target.value }) })),
+                            React.createElement("label", { className: "fx-lab" }, "Time",
+                                React.createElement("input", { type: "time", className: "dg-in fx-in", value: f.time,
+                                    onChange: (e) => set({ time: e.target.value }) }))),
+                        React.createElement("div", { className: "fx-lab" }, "Home or away",
+                            seg(f.atHome, [[true, "Home"], [false, "Away"]], "atHome")),
+                        React.createElement("label", { className: "fx-lab" }, "Field",
+                            React.createElement("input", { className: "dg-in fx-in", value: f.field, placeholder: "Diamond or park",
+                                onChange: (e) => set({ field: e.target.value }) })),
+                        React.createElement("div", { className: "fx-lab" }, "Game type",
+                            seg(f.type, [["season", "League"], ["tournament", "Tournament"], ["exhibition", "Exhibition"]], "type")),
+                        f.type === "tournament" && React.createElement("label", { className: "fx-lab" }, "Tournament name",
+                            React.createElement("input", { className: "dg-in fx-in", value: f.event, placeholder: "e.g. Provincials",
+                                onChange: (e) => set({ event: e.target.value }) })),
+
+                        React.createElement("div", { className: "fx-lab" }, `${f.opp || "Opponent"} logo and colour`),
+                        React.createElement("div", { className: "fx-crest" },
+                            React.createElement("label", { className: "fx-thumb" },
+                                f.logo ? React.createElement("img", { src: f.logo, alt: "" }) : React.createElement("span", null, "no logo"),
+                                React.createElement("input", { type: "file", accept: "image/*", onChange: (e) => onSheetLogoPick(e) })),
+                            React.createElement("label", { className: "dg ghost fx-pick" }, "Change logo",
+                                React.createElement("input", { type: "file", accept: "image/*", onChange: (e) => onSheetLogoPick(e) })),
+                            React.createElement("label", { className: "dg ghost fx-pick" },
+                                React.createElement("i", { style: { background: f.color || "#888" } }), "Change colour",
+                                React.createElement("input", { type: "color", value: f.color || "#1B57A0", onChange: (e) => set({ color: e.target.value }) })),
+                            f.logo && React.createElement("button", { className: "dg ghost fx-pick", onClick: () => set({ logo: "" }) }, "Remove")),
+
+                        React.createElement("div", { className: "fx-rosthead" },
+                            React.createElement("span", null, `${f.opp || "Opponent"} roster (optional): one player per line, number then name.`),
+                            React.createElement("button", { className: "dg ghost", onClick: () => { try { navigator.clipboard.writeText(f.roster || ""); alert("Roster copied."); } catch (_a) { } } }, "Copy"),
+                            React.createElement("button", { className: "dg ghost", onClick: () => { try { navigator.clipboard.readText().then((v) => set({ roster: v || "" })).catch(() => { }); } catch (_a) { } } }, "Paste")),
+                        React.createElement("textarea", { className: "dg-in fx-rost", rows: 7, value: f.roster,
+                            placeholder: "4 Ty Harlow\n5 Lexie Plummer", onChange: (e) => set({ roster: e.target.value }) }),
+                        f.rosterKnown > 0 && React.createElement("p", { className: "tf-note" }, `${f.rosterKnown} players, remembered from last time.`),
+
+                        React.createElement("div", { className: "fx-lab" }, "Not scoring this one in the app?",
+                            seg(f.finalMode, [["none", "No final score"], ["score", "Enter final score"]], "finalMode")),
+                        f.finalMode === "score" && React.createElement("div", { className: "fx-two" },
+                            React.createElement("label", { className: "fx-lab" }, `${f.atHome ? (f.opp || "Visitors") : (club ? club.name : "Visitors")} runs`,
+                                React.createElement("input", { className: "dg-in fx-in", type: "number", inputMode: "numeric", value: f.aRuns,
+                                    onChange: (e) => set({ aRuns: e.target.value }) })),
+                            React.createElement("label", { className: "fx-lab" }, `${f.atHome ? (club ? club.name : "Home") : (f.opp || "Home")} runs`,
+                                React.createElement("input", { className: "dg-in fx-in", type: "number", inputMode: "numeric", value: f.hRuns,
+                                    onChange: (e) => set({ hRuns: e.target.value }) }))),
+
+                        React.createElement("div", { className: "fx-two", style: { marginTop: 16 } },
+                            React.createElement("button", { className: "dg ghost", onClick: () => setFxSheet(null) }, "Cancel"),
+                            React.createElement("button", { className: "dg gold", onClick: () => saveFxSheet(false) }, f.id ? "Save changes" : "Add to schedule")),
+                        f.id && React.createElement("button", { className: "dg danger-btn", style: { width: "100%", marginTop: 12 },
+                            onClick: () => { if (!window.confirm("Remove this game from the schedule?")) return;
+                                saveSchedule(schedule.filter((r) => r.id !== f.id)); setFxSheet(null); } }, "Remove from schedule")));
+            })(),
             teamForm && (() => {
                 const f = teamForm;
                 const set = (patch) => setTeamForm(Object.assign({}, f, patch));
@@ -10055,7 +10267,7 @@ function DugoutScorecard() {
                                         React.createElement("b", null, atHome ? "vs " : "at ", opp || "TBD"),
                                         venue ? React.createElement("i", null, venue) : null),
                                     right,
-                                    onGo ? React.createElement("button", { className: "dg hit", style: { padding: "7px 11px", fontSize: 12, marginLeft: 8 }, onClick: onGo }, "Score") : null);
+                                    onGo ? React.createElement("button", { className: "dg ghost", style: { padding: "7px 11px", fontSize: 12, marginLeft: 8 }, onClick: onGo }, "Open") : null);
                             const monthOf = (d) => { const x = d ? new Date(d + "T12:00:00") : null;
                                 return x ? x.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "Unscheduled"; };
                             const dayOf = (d) => { const x = d ? new Date(d + "T12:00:00") : null;
@@ -10078,14 +10290,14 @@ function DugoutScorecard() {
                             });
                             return React.createElement(React.Fragment, null,
                             React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 10 } },
-                                React.createElement("button", { className: "dg ghost", onClick: () => { setTeamPage(null); setSchedMode("season"); setSchedOpen(true); } }, "Add a game"),
+                                React.createElement("button", { className: "dg ghost", onClick: () => openFxSheet(t, null) }, "Add a game"),
                                 React.createElement("button", { className: "dg ghost", onClick: () => { setTeamPage(null); setSchedMode("season"); setSchedOpen(true); setBulkAdd({ opp: "", us: t.name, day: "2", time: "18:30", field: "", start: gameDate, count: "10", every: "1", homeFirst: true }); } }, "Add weekly games")),
                             fixtures[0] && React.createElement(React.Fragment, null,
                                 React.createElement("div", { className: "sit-sec" }, "Next game"),
                                 gcard("next", dayOf(fixtures[0].date), t12(fixtures[0].time),
                                     oppOf(fixtures[0]), lcName(fixtures[0].home) === k, fixtures[0].field,
                                     React.createElement("span", { className: "gc-time" }, t12(fixtures[0].time)),
-                                    () => { setTeamPage(null); scoreFixture(fixtures[0]); })),
+                                    () => openFxSheet(t, fixtures[0]))),
                             months.map((m) => React.createElement(React.Fragment, { key: m },
                                 React.createElement("div", { className: "sit-sec", style: { marginTop: 12 } }, m),
                                 byMonth[m].sort((a, b) => String(a.d || "").localeCompare(String(b.d || "")))
@@ -10093,7 +10305,7 @@ function DugoutScorecard() {
                                         x.res
                                             ? React.createElement("span", { className: `gc-res ${x.res.res}` }, x.res.res, " ", x.res.score)
                                             : React.createElement("span", { className: "gc-time" }, t12(x.t)),
-                                        x.fx ? () => { setTeamPage(null); scoreFixture(x.fx); } : null)))),
+                                        x.fx ? () => openFxSheet(t, x.fx) : null)))),
                             !fixtures.length && !played.length && React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, "No games yet. Add a schedule and they'll appear here.")); })(),
                         teamTab === "stats" && React.createElement("div", null,
                             React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, `${played.length} games scored.`),
