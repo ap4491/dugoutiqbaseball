@@ -213,6 +213,17 @@
   .pmitt.strike{ stroke:var(--amber); }
   .pmitt.ball{ stroke:var(--powder); }
   @keyframes pcatch{ 0%{ opacity:.9; transform:scale(.35); } 100%{ opacity:0; transform:scale(1.6); } }
+  /* ---- errors ---- */
+  .errpath{ fill:none; stroke:var(--red); stroke-width:2.2; stroke-linecap:round;
+    stroke-dasharray:4 4.5; opacity:0; animation:thr .28s .52s linear forwards;
+    filter:drop-shadow(0 0 3px rgba(0,0,0,.6)); }
+  .errball{ fill:var(--red); opacity:0; animation:land .22s .78s forwards;
+    filter:drop-shadow(0 0 7px rgba(232,41,28,.95)); }
+  .erring{ fill:none; stroke:var(--red); stroke-width:2.2; opacity:0;
+    transform-box:fill-box; transform-origin:center;
+    animation:erpulse .62s .48s ease-out 2 both; }
+  @keyframes erpulse{ 0%{ opacity:.85; transform:scale(.3); } 100%{ opacity:0; transform:scale(1.8); } }
+
   /* when a pitch is in flight the batted ball waits for it */
   .dia.pitched .trail{ animation-delay:.33s; }
   .dia.pitched .tball{ animation-delay:.93s; }
@@ -308,6 +319,37 @@
   // Where a fielder stands to take a throw, as opposed to where he fields the
   // ball. "6-3" ends at the first-base bag, not at the first baseman's depth.
   const COVER = { 1:"first", 2:"home", 3:"first", 4:"second", 5:"third", 6:"second" };
+  // An error, scored E5th (throwing) or E5f (fielding). A throwing error sails
+  // past the bag; a fielding error squirts away from the man who booted it.
+  // Either way it is drawn in red, so a parent can see at a glance that the
+  // ball went somewhere it shouldn't have.
+  function errorFx(text){
+    const t = String(text || "");
+    const m = t.match(/\bE([1-9])(th|f)?\b/);
+    if (!m) return "";
+    const from = POS_XY[+m[1]];
+    if (!from) return "";
+    const ring = (x, y) => `<circle class="erring" cx="${x}" cy="${y}" r="7"/>`;
+    const ball = (x, y) => `<circle class="errball" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.4"/>`;
+    const path = (x, y) => `<path class="errpath" d="M${from[0]} ${from[1]} L${x.toFixed(1)} ${y.toFixed(1)}"/>`;
+    if ((m[2] || "").toLowerCase() === "f") {
+      // booted: the ball gets past him, away from the plate
+      const dx = from[0] - HOME_XY[0], dy = from[1] - HOME_XY[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const ex = from[0] + (dx / len) * 21, ey = from[1] + (dy / len) * 21;
+      return path(ex, ey) + ball(ex, ey) + ring(from[0], from[1]);
+    }
+    // thrown away: past whichever bag he was throwing to
+    const to = /\b(at|to) (the plate|home)\b/i.test(t) ? HOME_XY
+      : /\b(at|to) third\b/i.test(t) ? BASE_XY.third
+      : /\b(at|to) second\b/i.test(t) ? BASE_XY.second
+      : BASE_XY.first;
+    const dx = to[0] - from[0], dy = to[1] - from[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const ox = Math.max(10, Math.min(310, to[0] + (dx / len) * 46));
+    const oy = Math.max(10, Math.min(204, to[1] + (dy / len) * 46));
+    return path(ox, oy) + ball(ox, oy) + ring(to[0], to[1]);
+  }
   // Every throw after the ball is fielded, drawn as a dotted white line.
   function throwsFor(text){
     const m = String(text || "").match(/\b[1-9](?:-[1-9]){1,3}\b/);
@@ -477,6 +519,7 @@
       ${pitchFx}
       ${trail(lastPlay)}
       ${throwsFor(lastPlay)}
+      ${errorFx(lastPlay)}
     </svg>`;
   }
 
