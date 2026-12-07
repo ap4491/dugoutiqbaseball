@@ -162,6 +162,11 @@
     stroke-dasharray:240; stroke-dashoffset:240; opacity:.9;
     animation:fly .75s cubic-bezier(.3,.7,.4,1) forwards; }
   .tball{ fill:#fff; opacity:0; animation:land .3s .6s forwards; }
+  /* throws are dotted white: the ball off the bat is amber, the throw is not */
+  .throw{ fill:none; stroke:#fff; stroke-width:1.8; stroke-linecap:round;
+    stroke-dasharray:3.5 4.5; opacity:0; animation:thr .3s linear forwards;
+    filter:drop-shadow(0 0 3px rgba(0,0,0,.55)); }
+  @keyframes thr{ to{ opacity:.95; } }
   @keyframes fly{ to{ stroke-dashoffset:0; } }
   @keyframes land{ to{ opacity:1; } }
 </style>
@@ -244,10 +249,33 @@
      "flyout F8"), so the landing spot can be read straight off it. Positions
      are laid out on the same 200x140 grid as the diamond.
   ------------------------------------------------------------------------ */
-  const POS_XY = { 1:[160,159], 2:[160,207], 3:[236,144], 4:[200,128], 5:[84,144],
-    6:[120,128], 7:[82,88], 8:[160,76], 9:[238,88] };
+  const POS_XY = { 1:[160,146], 2:[160,208], 3:[248,124], 4:[205,105], 5:[72,124],
+    6:[115,105], 7:[98,72], 8:[160,56], 9:[222,72] };
   const HOME_XY = [160, 196];
-  const BASE_XY = { first:[219,150], second:[160,118], third:[101,150] };
+  const BASE_XY = { first:[239,135], second:[160,92], third:[81,135] };
+  // Where a fielder stands to take a throw, as opposed to where he fields the
+  // ball. "6-3" ends at the first-base bag, not at the first baseman's depth.
+  const COVER = { 1:"first", 2:"home", 3:"first", 4:"second", 5:"third", 6:"second" };
+  // Every throw after the ball is fielded, drawn as a dotted white line.
+  function throwsFor(text){
+    const m = String(text || "").match(/\b[1-9](?:-[1-9]){1,3}\b/);
+    if (!m) return "";
+    const nums = m[0].split("-").map(Number);
+    const ptFor = (n, i) => {
+      if (i === 0) return POS_XY[n];                 // he fielded it where he stood
+      const b = COVER[n];
+      if (b === "home") return HOME_XY;
+      return (b && BASE_XY[b]) || POS_XY[n];
+    };
+    let out = "";
+    for (let i = 0; i < nums.length - 1; i++) {
+      const a = ptFor(nums[i], i), c = ptFor(nums[i + 1], i + 1);
+      if (!a || !c) continue;
+      out += `<path class="throw" style="animation-delay:${(0.62 + i * 0.26).toFixed(2)}s" `
+        + `d="M${a[0]} ${a[1]} L${c[0]} ${c[1]}"/>`;
+    }
+    return out;
+  }
   const NAME_POS = { P:1, C:2, "1B":3, "2B":4, "3B":5, SS:6, LF:7, CF:8, RF:9 };
   function ballSpot(text){
     const t = String(text || "");
@@ -301,14 +329,13 @@
     // so a ball to left field goes up and away rather than sideways.
     // Fair territory as seen from behind home plate, on a 320x212 field.
     // The foul lines run from the plate THROUGH first and third out to the
-    // poles. The fan is deliberately narrow: a wide one flattens the diamond
-    // into a lozenge, and a ballfield read from behind the plate is taller
-    // than it is wide.
-    const FAIR  = "M160 198 L33 97 Q160 27 287 97 Z";
-    const GRASS = "M160 197 L39 101 Q160 37 281 101 Z";
+    // poles. The infield is deliberately big in frame — this is a gamecast,
+    // not a survey, and everything that happens happens on the dirt.
+    const FAIR  = "M160 198 L33 97 Q160 -17 287 97 Z";
+    const GRASS = "M160 197 L39 101 Q160 -9 281 101 Z";
     const arcPt = (t) => [
       39 * (1 - t) * (1 - t) + 320 * t * (1 - t) + 281 * t * t,
-      101 - 128 * t * (1 - t),
+      101 - 220 * t * (1 - t),
     ];
     let stripes = "";
     for (let i = 0; i < 10; i++) {
@@ -328,7 +355,7 @@
         <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stop-color="#9a6a3f"/><stop offset="1" stop-color="#7d5130"/>
         </linearGradient>
-        <radialGradient id="vig" cx="50%" cy="80%" r="82%">
+        <radialGradient id="vig" cx="50%" cy="82%" r="82%">
           <stop offset="52%" stop-color="#000" stop-opacity="0"/>
           <stop offset="100%" stop-color="#000" stop-opacity=".5"/>
         </radialGradient>
@@ -343,9 +370,9 @@
 
       <!-- stands beyond the wall, then the ground: a curved horizon, because a
            straight one cuts a visible seam across the corners of the frame -->
-      <path d="M-6 26 Q160 -30 326 26 L326 118 Q160 8 -6 118 Z" fill="#0a1733"/>
-      <path d="M-6 50 Q160 -8 326 50" fill="none" stroke="rgba(169,197,232,.12)" stroke-width="1.2"/>
-      <path d="M-6 112 Q160 4 326 112 L326 212 L-6 212 Z" fill="url(#turf)"/>
+      <path d="M-6 76 Q160 -64 326 76 L326 100 Q160 -40 -6 100 Z" fill="#0a1733"/>
+      <path d="M-6 88 Q160 -52 326 88" fill="none" stroke="rgba(169,197,232,.12)" stroke-width="1.2"/>
+      <path d="M-6 100 Q160 -40 326 100 L326 212 L-6 212 Z" fill="url(#turf)"/>
 
       <!-- warning track, then the grass inside it -->
       <path d="${FAIR}" fill="#6b4324"/>
@@ -353,38 +380,39 @@
       <g clip-path="url(#cgrass)">${stripes}</g>
 
       <!-- outfield wall, padded rail, foul poles -->
-      <path d="M33 97 Q160 27 287 97" fill="none" stroke="#132a52" stroke-width="6"/>
-      <path d="M33 94 Q160 24 287 94" fill="none" stroke="#F5C518" stroke-width="1.4" opacity=".6"/>
-      <path d="M33 98 L33 74 M287 98 L287 74" stroke="#F5C518" stroke-width="2.2"
+      <path d="M33 97 Q160 -17 287 97" fill="none" stroke="#132a52" stroke-width="6"/>
+      <path d="M33 94 Q160 -20 287 94" fill="none" stroke="#F5C518" stroke-width="1.4" opacity=".6"/>
+      <path d="M33 98 L33 76 M287 98 L287 76" stroke="#F5C518" stroke-width="2.2"
             stroke-linecap="round" opacity=".8"/>
 
       <!-- infield skin, with the grass diamond cut inside it -->
-      <path d="M160 202 L230 142 Q160 78 90 142 Z" fill="url(#skin)"/>
-      <path d="M160 187 L211 150 L160 127 L109 150 Z" fill="#23743e"/>
-      <path d="M160 187 L211 150 L160 127 L109 150 Z" fill="none"
+      <path d="M160 203 L246 129 Q160 35 74 129 Z" fill="url(#skin)"/>
+      <path d="M160 184 L227 135 L160 105 L93 135 Z" fill="#23743e"/>
+      <path d="M160 184 L227 135 L160 105 L93 135 Z" fill="none"
             stroke="rgba(255,255,255,.10)" stroke-width="1"/>
 
       <!-- mound and the plate circle -->
-      <ellipse cx="160" cy="159" rx="17" ry="8" fill="#9a6a3f"/>
-      <ellipse cx="160" cy="157.5" rx="17" ry="8" fill="#a87849" opacity=".5"/>
-      <rect x="155.5" y="157.4" width="9" height="2.2" rx=".9" fill="#fff" opacity=".85"/>
-      <ellipse cx="160" cy="196" rx="23" ry="11" fill="url(#skin)"/>
+      <ellipse cx="160" cy="146" rx="19" ry="9" fill="#9a6a3f"/>
+      <ellipse cx="160" cy="144.3" rx="19" ry="9" fill="#a87849" opacity=".5"/>
+      <rect x="155" y="144.2" width="10" height="2.4" rx="1" fill="#fff" opacity=".85"/>
+      <ellipse cx="160" cy="196" rx="25" ry="12" fill="url(#skin)"/>
 
       <!-- foul lines: plate through first and third, out to the poles -->
       <path d="M160 196 L33 97 M160 196 L287 97" fill="none"
             stroke="#fff" stroke-width="1.6" opacity=".7"/>
-      <path d="M136 186 L153 186 L151 207 L131 207 Z M184 186 L167 186 L169 207 L189 207 Z"
+      <path d="M134 184 L151 184 L149 208 L128 208 Z M186 184 L169 184 L171 208 L192 208 Z"
             fill="none" stroke="#fff" stroke-width="1" opacity=".35"/>
 
       ${pad(b, "second")}${pad(b, "first")}${pad(b, "third")}
-      <polygon class="hp" points="153,191 167,191 167,198 160,204 153,198"/>
+      <polygon class="hp" points="152,190 168,190 168,198 160,205 152,198"/>
       <path d="M-4 212 L-4 206 Q160 197 324 206 L324 212 Z" fill="#0c1a3a"/>
       <rect x="0" y="0" width="320" height="212" fill="url(#vig)" pointer-events="none"/>
       <rect x="0" y="0" width="320" height="58" fill="url(#scrim)" pointer-events="none"/>
-      ${lbl(160, 110, "middle", rname(b.second))}
-      ${lbl(233, 154, "start", rname(b.first))}
-      ${lbl(87, 154, "end", rname(b.third))}
+      ${lbl(160, 84, "middle", rname(b.second))}
+      ${lbl(253, 139, "start", rname(b.first))}
+      ${lbl(67, 139, "end", rname(b.third))}
       ${trail(lastPlay)}
+      ${throwsFor(lastPlay)}
     </svg>`;
   }
 
