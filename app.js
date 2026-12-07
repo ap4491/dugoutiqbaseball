@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "274"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "275"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -1823,6 +1823,15 @@ function DugoutScorecard() {
             // snapshot doubled the image data in every single saved game.
             snapshot: { teams: stripLogos(snapshot(teams)), game: snapshot(g), pitchLimit, division },
         };
+        // The fixture this was scored from is finished now: same code, same game.
+        if (record.liveCode) {
+            setSchedule((list) => {
+                if (!list.some((r) => r.code === record.liveCode && !r.played)) return list;
+                const next = list.map((r) => (r.code === record.liveCode ? Object.assign({}, r, { played: true }) : r));
+                persistSchedule(next);
+                return next;
+            });
+        }
         setGames((list) => {
             const prev = list.find((x) => x.id === record.id);
             if (prev) {
@@ -2624,10 +2633,14 @@ function DugoutScorecard() {
         }
         // Functional update: a row added moments ago isn't in the `schedule`
         // captured by this closure, and writing the stale list deleted it.
+        // Do NOT mark it played here. A fixture is "played" once a game has
+        // actually been saved against it — marking it on the way in meant the
+        // game disappeared from the club's schedule the moment you opened it,
+        // and backing out lost the fixture for good.
         setSchedule((list) => {
             const next = list.some((r) => r.id === row.id)
-                ? list.map((r) => (r.id === row.id ? Object.assign({}, r, row, { played: true }) : r))
-                : list.concat([Object.assign({}, row, { played: true })]);
+                ? list.map((r) => (r.id === row.id ? Object.assign({}, r, row) : r))
+                : list.concat([row]);
             persistSchedule(next);
             return next;
         });
@@ -5534,7 +5547,7 @@ function DugoutScorecard() {
                 date: row.date, time: row.time, field: row.field,
                 gameType: row.kind, eventName: row.event, pitchers: [],
             });
-            saveSchedule(next.map((r) => (r.id === row.id ? Object.assign({}, r, { played: true }) : r)));
+            saveSchedule(next);
         }
         setFxSheet(null);
         return row;
