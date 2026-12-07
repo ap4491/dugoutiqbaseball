@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "263"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "264"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -8333,9 +8333,35 @@ function DugoutScorecard() {
         button.tm-top { width: 100%; background: none; border: 0; padding: 0; cursor: pointer;
           text-align: left; font-family: 'Saira Condensed', sans-serif; color: var(--white); }
         /* PuckLink-style home: the club is the front door, not the game. */
-        .home-wrap { padding: 4px 0 20px; }
+        .home-wrap { padding: 2px 0 30px; }
         .home-empty { color: var(--powder); font-size: 13px; line-height: 1.55; margin: 0 0 12px;
           text-transform: none; letter-spacing: 0; }
+        .brand.big { margin-bottom: 18px; }
+        .brand.big .brand-logo { height: 116px; max-width: 86%; }
+        .home-hero { border: 1px solid var(--line); border-radius: 16px;
+          background: rgba(255,255,255,.045); padding: 18px 16px 16px; margin-bottom: 14px; }
+        .home-hero h2 { margin: 0 0 7px; font-size: 21px; font-weight: 800; line-height: 1.2; }
+        .home-hero p { margin: 0 0 15px; font-size: 14px; line-height: 1.5; color: var(--powder); }
+        button.dg.gold { background: var(--amberw); border-color: var(--amberw);
+          color: #16213F; font-weight: 800; }
+        .home-cta { width: 100%; font-size: 19px; padding: 16px 0; border-radius: 12px; }
+        .home-alt { width: 100%; font-size: 16px; padding: 15px 0; border-radius: 12px; }
+        .home-sec { font-size: 15px; font-weight: 800; letter-spacing: .02em; margin: 24px 0 9px; }
+        .home-note { color: var(--powder); font-size: 13.5px; line-height: 1.5; margin: 0 0 8px; }
+        .home-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+        .home-row2 button.dg { width: 100%; border-radius: 12px; padding: 13px 6px; font-size: 14px; }
+        .ev-card { display: block; width: 100%; text-align: left; font: inherit; color: var(--white);
+          font-family: 'Saira Condensed', sans-serif; cursor: pointer; margin-bottom: 8px;
+          border: 1px solid var(--line); border-top: 3px solid var(--amberw); border-radius: 14px;
+          background: rgba(255,255,255,.045); padding: 13px 14px; }
+        .ev-card b { display: block; font-size: 18px; font-weight: 800; }
+        .ev-card span { display: block; font-size: 13px; color: var(--powder); margin-top: 3px; }
+        .sgm { display: block; width: 100%; text-align: left; font: inherit; color: var(--white);
+          font-family: 'Saira Condensed', sans-serif; cursor: pointer; margin-bottom: 7px;
+          border: 1px solid var(--line); border-radius: 12px;
+          background: rgba(255,255,255,.045); padding: 11px 13px; }
+        .sgm b { font-size: 15px; font-weight: 700; }
+        .sgm span { display: block; font-size: 12px; color: var(--powder); margin-top: 3px; }
         .tm-card { border: 1px solid var(--line); border-top: 3px solid var(--amberw);
           border-radius: 14px; padding: 14px 15px 15px; margin-bottom: 12px;
           background: rgba(255,255,255,.04); }
@@ -8412,7 +8438,7 @@ function DugoutScorecard() {
         @media (prefers-reduced-motion: reduce) { .dg-root * { transition: none !important; } }
       `),
         React.createElement("div", { className: "shell" },
-            React.createElement("div", { className: "brand" },
+            React.createElement("div", { className: (licensed && phase === "setup" && homeMode) ? "brand big" : "brand" },
                 React.createElement("img", { src: LOGO, alt: "DugoutIQ \u2014 Manage the Game", className: "brand-logo" }),
                 licensed && (React.createElement("button", { className: "gear-btn", onClick: () => setSettingsOpen(true), "aria-label": "Settings", title: "Settings" }, "\u2699\uFE0F"))),
             !licensed && (React.createElement("div", { className: "setup-card license-card" },
@@ -8455,10 +8481,40 @@ function DugoutScorecard() {
                     const k = lcName(r.away), opp = lcName(r.home) === k ? r.away : r.home;
                     return `${day}${t12}`;
                 };
+                // Events on the home screen come from both the schedule and the
+                // saved games, so a tournament shows up the moment it is planned.
+                const evNames = (() => {
+                    const seen = [];
+                    const push = (e) => { const x = String(e || "").trim();
+                        if (x && !seen.some((y) => lc(y) === lc(x))) seen.push(x); };
+                    schedule.forEach((r) => push(r.event));
+                    games.forEach((r) => push(recEvent(r)));
+                    return seen;
+                })();
+                const evSummary = (name) => {
+                    const k = lc(name);
+                    const gl = games.filter((r) => lc(recEvent(r)) === k);
+                    const sl = schedule.filter((r) => lc(r.event || "") === k);
+                    const who = [];
+                    const add = (n) => { const x = lcName(n || ""); if (x && who.indexOf(x) < 0) who.push(x); };
+                    gl.forEach((r) => { add(r.away && r.away.name); add(r.home && r.home.name); });
+                    sl.forEach((r) => { add(r.away); add(r.home); });
+                    const kind = (sl.find((r) => r.kind) || {}).kind
+                        || (gl.length ? recType(gl[0]) : "tournament");
+                    return { teams: who.length, played: gl.length, total: Math.max(sl.length, gl.length), kind };
+                };
+                const recent = games.slice().sort((x, y) => {
+                    const d = (r) => (r.date || (r.snapshot && r.snapshot.game && r.snapshot.game.date) || "");
+                    const dx = d(x), dy = d(y);
+                    if (dx !== dy) return dx < dy ? 1 : -1;
+                    return (y.savedAt || y.id || 0) - (x.savedAt || x.id || 0);
+                }).slice(0, 3);
                 return React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "home-wrap" },
-                        mine.length === 0 && React.createElement("p", { className: "home-empty" },
-                            "Add the club you score for. Its roster, crest and schedule live together, and every game you score belongs to it."),
+                        mine.length === 0 && React.createElement("div", { className: "home-hero" },
+                            React.createElement("h2", null, "Scoring the same team all season?"),
+                            React.createElement("p", null, "Save the team once. Its roster, crest, schedule and season stats carry through the year, and parents can follow along."),
+                            React.createElement("button", { className: "dg gold home-cta", onClick: () => setHomeMode(false) }, "Add your team")),
                         mine.map((t) => {
                             const nx = nextFor(t);
                             const k = lcName(t.name);
@@ -8475,12 +8531,53 @@ function DugoutScorecard() {
                                     `${(t.seasons[t.seasons.length - 1] || {}).label || "Season"}, ${recOf(t)}, ${t.roster.length} players`),
                                 React.createElement("div", { className: "tm-next" },
                                     nx ? `Next: ${fmtWhen(nx)}, ${atHome ? "vs" : "at"} ${opp || "TBD"}` : "No games scheduled"),
-                                nx && React.createElement("button", { className: "dg hit tm-go", onClick: () => scoreFixture(nx) }, "Score this game"));
+                                nx && React.createElement("button", { className: "dg gold tm-go", onClick: () => scoreFixture(nx) }, "Score this game"));
                         }),
-                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 8 }, onClick: () => setHomeMode(false) }, "+ Add a team"),
-                        null,
-                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 6 }, onClick: () => setHomeMode(false) }, "Score a game without a team"),
-                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 14, fontSize: 12 }, onClick: () => { setHomeMode(false); try { localStorage.setItem("dugoutiq-home-v1", "0"); } catch (_a) { } } }, "Use the old setup screen")));
+                        mine.length > 0 && React.createElement("button", { className: "dg ghost home-alt", style: { marginBottom: 10 }, onClick: () => setHomeMode(false) }, "+ Add another team"),
+                        React.createElement("button", { className: "dg ghost home-alt", onClick: () => setHomeMode(false) }, "Score a one-off game"),
+
+                        React.createElement("h3", { className: "home-sec" }, "Events"),
+                        evNames.length === 0
+                            ? React.createElement("p", { className: "home-note" }, "Tournaments and seasons you set up show up here, with their schedule and standings.")
+                            : evNames.map((n) => {
+                                const s = evSummary(n);
+                                const bits = [
+                                    `${s.teams} team${s.teams === 1 ? "" : "s"}`,
+                                    `${s.total} game${s.total === 1 ? "" : "s"}`,
+                                    s.played ? `${s.played} scored` : "none scored yet",
+                                ];
+                                return React.createElement("button", { className: "ev-card", key: n, onClick: () => {
+                                        setSchedEvent(n); setSchedMode(s.kind === "season" ? "season" : "tournament"); setSchedOpen(true);
+                                    } },
+                                    React.createElement("b", null, n),
+                                    React.createElement("span", null, bits.join(", ")));
+                            }),
+                        React.createElement("div", { className: "home-row2" },
+                            React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("tournament"); setSchedOpen(true); } }, "Add a tournament"),
+                            React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("season"); setSchedOpen(true); } }, "Add a season")),
+
+                        React.createElement("h3", { className: "home-sec" }, games.length ? `Saved games (${games.length})` : "Saved games"),
+                        games.length === 0
+                            ? React.createElement("p", { className: "home-note" }, "Games you score show up here.")
+                            : recent.map((gm) => {
+                                const played = gm.date || (gm.snapshot && gm.snapshot.game && gm.snapshot.game.date) || null;
+                                const dstr = (played ? new Date(played + "T00:00:00") : new Date(gm.savedAt))
+                                    .toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+                                const tag = [gm.eventName, gm.stage, gm.gnum ? `Gm ${gm.gnum}` : ""].filter(Boolean).join(" · ");
+                                const hasBox = !!(gm.snapshot && gm.snapshot.game);
+                                return React.createElement("button", { className: "sgm", key: gm.id, onClick: () => (hasBox ? reopenGame(gm) : setArchiveView(gm)) },
+                                    React.createElement("b", null, `${gm.away.name} ${gm.awayRuns} — ${gm.homeRuns} ${gm.home.name}`),
+                                    React.createElement("span", null, dstr + (tag ? " · " + tag : "")));
+                            }),
+                        games.length > 0 && React.createElement("div", { className: "home-row2" },
+                            React.createElement("button", { className: "dg ghost", onClick: () => setGamesOpen(true) }, `All ${games.length} games`),
+                            React.createElement("button", { className: "dg ghost", onClick: () => {
+                                    if (!seasonTeam) setSeasonTeam(seasonTeamList()[0] || "");
+                                    setSeasonSort({ col: "ab", dir: -1 });
+                                    setSeasonOpen(true);
+                                } }, "Season stats")),
+
+                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 26, fontSize: 12 }, onClick: () => { setHomeMode(false); try { localStorage.setItem("dugoutiq-home-v1", "0"); } catch (_a) { } } }, "Use the old setup screen")));
             })(),
             licensed && phase === "setup" && !homeMode && (React.createElement(React.Fragment, null,
                 React.createElement("div", { className: "btnrow", style: { marginBottom: 14, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" } },
