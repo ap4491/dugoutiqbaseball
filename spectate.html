@@ -138,6 +138,30 @@
   .pl.ev.half .r{ color:var(--gold,#F5C518); font-weight:700; }
   .pl.ev::before{ width:8px; height:8px; left:-21px; background:transparent; border:2px solid var(--line); box-shadow:none; }
 
+  /* ---- wide screens ----
+     On a laptop the phone column left two thirds of the window empty. Past
+     900px the page widens and the Live tab becomes two columns: the field on
+     the left, the linescore and play-by-play beside it. */
+  @media (min-width: 900px){
+    .wrap, .topbar{ max-width:1060px; }
+    /* the scoreboard stays compact — stretched to 1060 the names drift miles
+       from the runs and the underline turns into a rule across the window */
+    .scorebar{ max-width:780px; padding:12px 16px 18px; }
+    #content.livegrid{ display:grid; grid-template-columns:1.3fr 1fr; gap:16px;
+      grid-template-rows:min-content 1fr; align-items:start; }
+    #content.livegrid > .card{ margin-top:14px; }
+    #content.livegrid > .card:first-child{ grid-column:1; grid-row:1 / span 2; }
+    #content.livegrid > .card:nth-child(2){ grid-column:2; grid-row:1; }
+    #content.livegrid > .card:nth-child(3){ grid-column:2; grid-row:2; }
+    #content.livegrid > .card:only-child{ grid-column:1 / -1; grid-row:auto; }
+    .feedwrap{ max-height:420px; }
+    .lastplay{ font-size:15px; padding:13px 16px; }
+    .strip{ font-size:14px; }
+  }
+  @media (min-width: 1280px){
+    .wrap, .topbar{ max-width:1180px; }
+  }
+
   .msg{ text-align:center; color:var(--powder); padding:48px 10px; }
   .foot{ text-align:center; font-size:11px; color:var(--muted); margin-top:26px; letter-spacing:.04em; }
   .vidhide{ display:block; width:100%; margin-top:6px; padding:7px 0; background:none;
@@ -555,9 +579,10 @@
     lastPitchKey = pitchKey;
     const vid = document.getElementById("video");
     if (vid) vid.style.display = stab === "live" ? "" : "none";
-    if (stab === "box"){ $("content").innerHTML = boxHTML(s); tickStatus(); return; }
+    if (stab === "box"){ $("content").className = ""; $("content").innerHTML = boxHTML(s); tickStatus(); return; }
     if (stab === "plays"){
       const log = s.log || [];
+      $("content").className = "";
       $("content").innerHTML = log.length
         ? '<div class="plays">' + log.slice().reverse().map((e) => e.p
             ? `<div class="pl"><div class="b">${esc(e.b||"")}</div>`
@@ -573,6 +598,7 @@
   }
   function renderLive(s, pitched){
     scorebar(s);
+    $("content").className = "livegrid";
     updateVideo(s.video);
     const fw0 = $("feedwrap");
     const keepScroll = fw0 ? fw0.scrollTop : 0;
