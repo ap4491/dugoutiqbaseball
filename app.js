@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "273"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "274"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -2603,7 +2603,7 @@ function DugoutScorecard() {
     };
     // Start scoring a fixture: pre-fill the setup and adopt its code, so the
     // hub card becomes this live game instead of a second entry appearing.
-    const scoreFixture = (row) => {
+    const scoreFixture = (row, opp) => {
         setTeamName("away", row.away || "Visitors");
         setTeamName("home", row.home || "Home");
         setGameDate(row.date || gameDate);
@@ -2615,8 +2615,28 @@ function DugoutScorecard() {
         setGameNum(String(row.gnum || ""));
         setLiveOn(true);
         setLiveList(true);
-        saveSchedule(schedule.map((r) => (r.id === row.id ? Object.assign({}, r, { played: true }) : r)));
+        // The opponent's card from the game sheet, dropped straight into their side.
+        if (opp && opp.side) {
+            if (opp.lineup && opp.lineup.length)
+                setTeams((t) => (Object.assign(Object.assign({}, t), { [opp.side]: Object.assign(Object.assign({}, t[opp.side]), { lineup: snapshot(opp.lineup) }) })));
+            if (opp.logo) setTeamLogo(opp.side, opp.logo);
+            if (opp.color) setTeamColor(opp.side, opp.color);
+        }
+        // Functional update: a row added moments ago isn't in the `schedule`
+        // captured by this closure, and writing the stale list deleted it.
+        setSchedule((list) => {
+            const next = list.some((r) => r.id === row.id)
+                ? list.map((r) => (r.id === row.id ? Object.assign({}, r, row, { played: true }) : r))
+                : list.concat([Object.assign({}, row, { played: true })]);
+            persistSchedule(next);
+            return next;
+        });
         setSchedOpen(false);
+        setFxSheet(null);
+        // The setup screen is where lineups get entered, and the team home sits
+        // on top of it — without this you land back on the home screen.
+        setTeamPage(null);
+        setHomeMode(false);
     };
     // Save a game you didn't score: final score for the standings, plus the
     // pitchers and counts from the field's board so the arms board stays whole.
@@ -5419,6 +5439,7 @@ function DugoutScorecard() {
     const [teamTab, setTeamTab] = useState("schedule");
     // The game sheet opened from a club's schedule. id === null is a new game.
     const [fxSheet, setFxSheet] = useState(null);
+    const [fxDrag, setFxDrag] = useState(null); // {from, cur, y0} while dragging a batter
     const rosterToText = (lineup) => (lineup || [])
         .map((p) => `${String(p.num || "").trim()} ${String(p.name || "").trim()}`.trim())
         .filter(Boolean).join("\n");
@@ -8627,9 +8648,19 @@ function DugoutScorecard() {
         .fx-rosthead .dg { flex: none; padding: 9px 14px; font-size: 13px; border-radius: 10px; }
         .lc-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px;
           background: rgba(255,255,255,.035); margin-bottom: 14px; }
-        .lc-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
-        .lc-row .lc-ord { flex: 0 0 18px; text-align: right; font-size: 13px; font-weight: 700;
-          color: var(--powder); font-variant-numeric: tabular-nums; }
+        .lc-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px;
+          height: 38px; transition: transform .12s ease; }
+        .lc-row.dragging { transition: none; }
+        .lc-row.dragging input, .lc-row.dragging select { border-color: var(--amberw); }
+        button.lc-ord { flex: 0 0 30px; height: 38px; padding: 0; cursor: grab;
+          display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+          border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.05);
+          font-family: 'Saira Condensed', sans-serif; touch-action: none; }
+        button.lc-ord b { font-size: 13px; font-weight: 700; color: var(--white);
+          font-variant-numeric: tabular-nums; line-height: 1; }
+        button.lc-ord i { font-style: normal; font-size: 10px; line-height: 1; color: var(--powder); }
+        .lc-row.dragging button.lc-ord { background: var(--amberw); border-color: var(--amberw); }
+        .lc-row.dragging button.lc-ord b, .lc-row.dragging button.lc-ord i { color: #16213F; }
         .lc-row input.lc-num { flex: 0 0 46px; width: 46px; text-align: center; padding: 9px 2px; }
         .lc-row input.lc-name { flex: 1 1 auto; width: auto; min-width: 0; padding: 9px 8px; }
         .lc-row select.lc-pos { flex: 0 0 70px; width: 70px; padding: 9px 2px; }
@@ -10098,6 +10129,40 @@ function DugoutScorecard() {
                 const f = fxSheet;
                 const set = (patch) => setFxSheet(Object.assign({}, f, patch));
                 const club = teams2.find((x) => x.id === f.clubId);
+                // Drag a batter by the number on the left. Rows are a fixed
+                // height, so how far the finger moved is how many spots it moved.
+                const LCH = 44;
+                const lcGripDown = (i) => (e) => {
+                    e.preventDefault();
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_a) { }
+                    setFxDrag({ from: i, cur: i, y0: e.clientY });
+                };
+                const lcGripMove = (e) => {
+                    if (!fxDrag) return;
+                    e.preventDefault();
+                    const n = (f.lineup || []).length;
+                    const to = Math.max(0, Math.min(n - 1, fxDrag.from + Math.round((e.clientY - fxDrag.y0) / LCH)));
+                    if (to !== fxDrag.cur) setFxDrag(Object.assign({}, fxDrag, { cur: to }));
+                };
+                const lcGripUp = () => {
+                    if (!fxDrag) return;
+                    const { from, cur } = fxDrag;
+                    if (from !== cur) {
+                        const arr = (f.lineup || []).slice();
+                        const [moved] = arr.splice(from, 1);
+                        arr.splice(cur, 0, moved);
+                        set({ lineup: arr });
+                    }
+                    setFxDrag(null);
+                };
+                const lcRowStyle = (i) => {
+                    if (!fxDrag) return null;
+                    const { from, cur } = fxDrag;
+                    if (i === from) return { transform: `translateY(${(cur - from) * LCH}px)`, position: "relative", zIndex: 3 };
+                    if (from < cur && i > from && i <= cur) return { transform: `translateY(${-LCH}px)` };
+                    if (from > cur && i < from && i >= cur) return { transform: `translateY(${LCH}px)` };
+                    return null;
+                };
                 const seg = (val, opts, key) => React.createElement("div", { className: "fx-seg" },
                     opts.map(([v, lbl]) => React.createElement("button", { key: v,
                         className: val === v ? "on" : "",
@@ -10108,7 +10173,13 @@ function DugoutScorecard() {
                             React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setFxSheet(null) }, "\u2039 Back"),
                             React.createElement("b", null, `${f.atHome ? "vs" : "at"} ${f.opp || "TBD"}`)),
                         React.createElement("button", { className: "dg gold", style: { width: "100%", fontSize: 17, padding: "15px 0", marginBottom: 16 },
-                            onClick: () => { const row = saveFxSheet(true); if (row) { setTeamPage(null); scoreFixture(row); } } }, "Score this game"),
+                            onClick: () => { const row = saveFxSheet(true);
+                                if (row) scoreFixture(row, {
+                                    side: f.atHome ? "away" : "home",
+                                    lineup: (f.lineup || []).filter((pl) => (pl.name || "").trim())
+                                        .map((pl) => ({ name: pl.name.trim(), num: String(pl.num || "").trim(), pos: pl.pos || "" })),
+                                    logo: f.logo || "", color: f.color || "",
+                                }); } }, "Score this game"),
 
                         React.createElement("label", { className: "fx-lab" }, "Opponent",
                             React.createElement("input", { className: "dg-in fx-in", value: f.opp, placeholder: "Club name",
@@ -10166,8 +10237,14 @@ function DugoutScorecard() {
                                 } catch (_a) { } } }, "Paste")),
                         React.createElement("p", { className: "tf-note" }, "A placeholder in batting order \u2014 you can fix it against their card at the plate meeting."),
                         React.createElement("div", { className: "lc-card" },
-                            (f.lineup || []).map((pl, i) => React.createElement("div", { className: "lc-row", key: i },
-                                React.createElement("span", { className: "lc-ord" }, i + 1),
+                            (f.lineup || []).map((pl, i) => React.createElement("div", {
+                                    className: `lc-row ${fxDrag && fxDrag.from === i ? "dragging" : ""}`, key: i,
+                                    style: lcRowStyle(i) },
+                                React.createElement("button", { className: "lc-ord", "aria-label": `Batter ${i + 1} \u2014 drag to reorder`,
+                                    onPointerDown: lcGripDown(i), onPointerMove: lcGripMove,
+                                    onPointerUp: lcGripUp, onPointerCancel: lcGripUp },
+                                    React.createElement("b", null, i + 1),
+                                    React.createElement("i", null, "\u2261")),
                                 React.createElement("input", { className: "dg-in lc-num", value: pl.num, placeholder: "#", inputMode: "numeric",
                                     onChange: (e) => set({ lineup: f.lineup.map((q, j) => (j === i ? Object.assign({}, q, { num: e.target.value }) : q)) }) }),
                                 React.createElement("input", { className: "dg-in lc-name", value: pl.name, placeholder: `Batter ${i + 1}`,
