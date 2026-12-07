@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "266"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "267"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -1194,6 +1194,9 @@ const freshTeam = (name) => ({
     id: newTeamId(),
     name: (name || "").trim(),
     color: "", logo: "",
+    pageOn: true,         // is the season page reachable by its link
+    nameMode: "names",    // "names" | "numbers" — what the season page shows
+
     roster: [],           // [{name, num, pos}]
     seasons: [],          // [{id, label, from, to}]
     isMine: false,        // a club you score for, vs an opponent you only play
@@ -2400,6 +2403,24 @@ function DugoutScorecard() {
             return { color: live.color || old.color || "", logo: live.logo || old.logo || "" };
         };
         const lastHalf = g.half === "bottom" ? "home" : "away";
+        // Same rule as the live broadcast: a club on "Numbers only" is never
+        // named in the play-by-play that spectators read. `full` below keeps the
+        // real names, because that copy is what a lost device is rebuilt from.
+        const aNums = (() => { const tm = teams2.find((x) => lcName(x.name) === lcName(nm("away"))); return !!tm && tm.nameMode === "numbers"; })();
+        const hNums = (() => { const tm = teams2.find((x) => lcName(x.name) === lcName(nm("home"))); return !!tm && tm.nameMode === "numbers"; })();
+        const scrubA = (txt) => {
+            let out = txt || "";
+            [["away", aNums], ["home", hNums]].forEach(([side, hide]) => {
+                if (!hide) return;
+                ((g.lineup && g.lineup[side]) || []).forEach((pl) => {
+                    if (pl && pl.name) out = renameInLogText(out, pl.name, pl.num ? `#${pl.num}` : "Player");
+                });
+                ((g.pitchers && g.pitchers[side]) || []).forEach((pt) => {
+                    if (pt && pt.name) out = renameInLogText(out, pt.name, pt.num ? `#${pt.num}` : "Pitcher");
+                });
+            });
+            return out;
+        };
         const snap = {
             v: 1, av: APP_VERSION, over: true,
             away: { name: nm("away"), abbr: autoAbbr(nm("away")), runs: rec.awayRuns != null ? rec.awayRuns : sum("away"),
@@ -2439,13 +2460,15 @@ function DugoutScorecard() {
             linescore: (g.linescore || []).map((r) => ({ away: r.away, home: r.home })),
             log: (g.log || []).slice(-600).map((e) => e.type === "pa"
                 ? {
-                    p: 1, i: e.i, h: e.h, b: jerseyForLog(g.lineup || { away: [], home: [] }, e), r: e.result || "",
+                    p: 1, i: e.i, h: e.h,
+                    b: scrubA(jerseyForLog(g.lineup || { away: [], home: [] }, e)),
+                    r: scrubA(e.result || ""),
                     q: (e.seq || []).join(" "),
                     m: (e.mid || []).map((x) => (typeof x === "string"
                         ? { t: x, at: (e.seq || []).length }
                         : { t: x.t, at: x.at == null ? (e.seq || []).length : x.at })),
                 }
-                : { i: e.i, h: e.h, t: e.t || "", k: e.k || "" }),
+                : { i: e.i, h: e.h, t: scrubA(e.t || ""), k: e.k || "" }),
             video: null,
         };
         void lastHalf;
@@ -5394,6 +5417,35 @@ function DugoutScorecard() {
     const [teamLinks, setTeamLinks] = useState(() => loadLinksLS());
     const [teamPage, setTeamPage] = useState(null); // club id whose page is open
     const [teamTab, setTeamTab] = useState("schedule");
+    const [teamEdit, setTeamEdit] = useState(null); // {id, name, color} while the Edit panel is open
+    // One place to change a club, so every writer persists the same way.
+    const patchTeam = (id, patch) => {
+        const next = teams2.map((x) => (x.id === id ? Object.assign({}, x, patch) : x));
+        setTeams2(next);
+        persistTeams(next);
+    };
+    const onTeamLogoPick = (id, e) => {
+        const file = e.target.files && e.target.files[0];
+        e.target.value = "";
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+                const max = 96;                       // same cap as the scoring crests
+                const scale = Math.min(max / img.width, max / img.height, 1);
+                const w = Math.max(1, Math.round(img.width * scale));
+                const h = Math.max(1, Math.round(img.height * scale));
+                const cv = document.createElement("canvas");
+                cv.width = w; cv.height = h;
+                const ctx = cv.getContext("2d");
+                ctx.drawImage(img, 0, 0, w, h);
+                try { patchTeam(id, { logo: cv.toDataURL("image/png") }); } catch (_a) { }
+            };
+            img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+    };
     // v264: the team-first home is the default. Only an explicit "0" — set by
     // tapping "Use the old setup screen" — keeps the old screen on open.
     const [homeMode, setHomeMode] = useState(() => { try {
@@ -6270,6 +6322,33 @@ function DugoutScorecard() {
             ? lu[(g.batter[battingSide] + 1) % lu.length]
             : null;
         const fp = curP(g, fieldingSide);
+        // "Numbers only" on a club's season page means exactly that: no child's
+        // name leaves the device for that club, in any field of the snapshot.
+        const numsOnly = (side) => {
+            const tm = teams2.find((x) => lcName(x.name) === lcName(nm(side)));
+            return !!tm && tm.nameMode === "numbers";
+        };
+        const hideBat = numsOnly(battingSide), hideFld = numsOnly(fieldingSide);
+        const numFor = (side, name) => {
+            const pl = ((g.lineup && g.lineup[side]) || []).find((x) => x && x.name === name);
+            const n2 = pl && pl.num != null ? String(pl.num).trim() : "";
+            return n2 ? `#${n2}` : "Player";
+        };
+        const outName = (side, name, hide) => (!name ? "" : hide ? numFor(side, name) : name);
+        // Play-by-play lines are free text with names written into them, so a
+        // club on "Numbers only" needs its roster swapped out of the prose too.
+        const scrubSide = (txt, side) => {
+            if (!txt || !numsOnly(side)) return txt || "";
+            let out = txt;
+            ((g.lineup && g.lineup[side]) || []).forEach((pl) => {
+                if (pl && pl.name) out = renameInLogText(out, pl.name, pl.num ? `#${pl.num}` : "Player");
+            });
+            ((g.pitchers && g.pitchers[side]) || []).forEach((pt) => {
+                if (pt && pt.name) out = renameInLogText(out, pt.name, pt.num ? `#${pt.num}` : "Pitcher");
+            });
+            return out;
+        };
+        const scrub = (txt) => scrubSide(scrubSide(txt || "", "away"), "home");
         return {
             v: 1,
             av: APP_VERSION,
@@ -6287,16 +6366,16 @@ function DugoutScorecard() {
                     if (!r)
                         return false;
                     if (r.cr)
-                        return { n: `${r.cr.name} (CR)` };
+                        return { n: `${outName(battingSide, r.cr.name, hideBat)} (CR)` };
                     const p = (r.b != null && g.lineup[battingSide][r.b]) || null;
-                    return { n: p ? p.name : "" };
+                    return { n: p ? outName(battingSide, p.name, hideBat) : "" };
                 };
                 return { first: bs("first"), second: bs("second"), third: bs("third") };
             })(),
-            batter: bat ? bat.name : "",
-            onDeck: onDeck ? onDeck.name : "",
+            batter: bat ? outName(battingSide, bat.name, hideBat) : "",
+            onDeck: onDeck ? outName(battingSide, onDeck.name, hideBat) : "",
             pitches: fp ? fp.pitches || 0 : 0,
-            pitcher: fp ? fp.name : "",
+            pitcher: fp ? outName(fieldingSide, fp.name, hideFld) : "",
             lastPlay: g.lastPlay || "",
             // tournament context for the hub — team-level only, no player names
             ev: (game && game.eventName) || eventName || "",
@@ -6316,18 +6395,22 @@ function DugoutScorecard() {
             full: {
                 v: 1,
                 lineup: {
-                    away: (g.lineup.away || []).map((pl) => ({ name: pl.name, num: pl.num || "" })),
-                    home: (g.lineup.home || []).map((pl) => ({ name: pl.name, num: pl.num || "" })),
+                    away: (g.lineup.away || []).map((pl) => ({
+                        name: numsOnly("away") ? (pl.num ? `#${pl.num}` : "Player") : pl.name, num: numsOnly("away") ? "" : (pl.num || ""),
+                    })),
+                    home: (g.lineup.home || []).map((pl) => ({
+                        name: numsOnly("home") ? (pl.num ? `#${pl.num}` : "Player") : pl.name, num: numsOnly("home") ? "" : (pl.num || ""),
+                    })),
                 },
                 stats: g.stats,
                 pitchers: {
                     away: (g.pitchers.away || []).map((pt) => ({
-                        name: pt.name, num: pt.num || "", outs: pt.outs || 0, h: pt.h || 0,
+                        name: numsOnly("away") ? (pt.num ? `#${pt.num}` : "Pitcher") : pt.name, num: numsOnly("away") ? "" : (pt.num || ""), outs: pt.outs || 0, h: pt.h || 0,
                         r: pt.r || 0, er: Math.max(0, (pt.r || 0) - (pt.uer || 0)),
                         bb: pt.bb || 0, hbp: pt.hbp || 0, k: pt.k || 0, pitches: pt.pitches || 0,
                     })),
                     home: (g.pitchers.home || []).map((pt) => ({
-                        name: pt.name, num: pt.num || "", outs: pt.outs || 0, h: pt.h || 0,
+                        name: numsOnly("home") ? (pt.num ? `#${pt.num}` : "Pitcher") : pt.name, num: numsOnly("home") ? "" : (pt.num || ""), outs: pt.outs || 0, h: pt.h || 0,
                         r: pt.r || 0, er: Math.max(0, (pt.r || 0) - (pt.uer || 0)),
                         bb: pt.bb || 0, hbp: pt.hbp || 0, k: pt.k || 0, pitches: pt.pitches || 0,
                     })),
@@ -6341,16 +6424,20 @@ function DugoutScorecard() {
             // each a handful of short fields, so even 600 is a small payload.
             log: (g.log || []).slice(-600).map((e) => e.type === "pa"
                 ? {
-                    p: 1, i: e.i, h: e.h, b: jerseyForLog(g.lineup, e), r: e.result || "",
+                    p: 1, i: e.i, h: e.h,
+                    b: numsOnly(e.h === "top" ? "away" : "home")
+                        ? numFor(e.h === "top" ? "away" : "home", e.batter)
+                        : jerseyForLog(g.lineup, e),
+                    r: scrub(e.result || ""),
                     q: (e.seq || []).join(" "),
                     // Mid-at-bat events (steals, wild pitch, passed ball, balk) with
                     // the pitch they happened on, so spectators see the play unfold in
                     // order rather than a walk appearing from nowhere.
                     m: (e.mid || []).map((x) => (typeof x === "string"
-                        ? { t: x, at: (e.seq || []).length }
-                        : { t: x.t, at: x.at == null ? (e.seq || []).length : x.at })),
+                        ? { t: scrub(x), at: (e.seq || []).length }
+                        : { t: scrub(x.t), at: x.at == null ? (e.seq || []).length : x.at })),
                 }
-                : { i: e.i, h: e.h, t: e.t || "", k: e.k || "" }),
+                : { i: e.i, h: e.h, t: scrub(e.t || ""), k: e.k || "" }),
             video: parseStreamUrl(liveVideo) || null,
         };
     };
@@ -8321,6 +8408,37 @@ function DugoutScorecard() {
           display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
         .tp-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
           padding: 14px 16px 16px; }
+        .tp-head b { flex: 1; min-width: 0; text-align: center; }
+        .tp-edit { border: 1px solid var(--line); border-radius: 12px; padding: 12px 13px;
+          background: rgba(255,255,255,.04); margin-bottom: 12px; }
+        .tp-edit label { display: block; font-size: 11px; letter-spacing: .14em;
+          text-transform: uppercase; color: var(--powder); margin-bottom: 10px; }
+        .tp-edit label .dg-in { display: block; width: 100%; margin-top: 5px; text-transform: none; letter-spacing: 0; }
+        .tp-edit-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+        .tp-edit-row .dg { flex: 1 1 auto; }
+        .tp-crest { display: inline-flex; flex-direction: column; gap: 5px; cursor: pointer; }
+        .tp-crest img { width: 40px; height: 40px; object-fit: contain; border-radius: 8px;
+          background: rgba(255,255,255,.07); }
+        .tp-crest span { font-size: 12px; color: var(--powder); text-transform: none; letter-spacing: 0; }
+        .tp-crest input { display: none; }
+        .tp-share h3 { font-size: 19px; margin: 2px 0 7px; }
+        .tp-share p { font-size: 13.5px; line-height: 1.5; color: var(--powder);
+          text-transform: none; letter-spacing: 0; margin: 0 0 14px; }
+        .tp-row { display: flex; align-items: center; justify-content: space-between;
+          padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+        .tp-row b { font-weight: 700; color: var(--powder); }
+        .tp-row b.on { color: var(--white); }
+        .tp-row.names { border-bottom: 0; flex-wrap: wrap; gap: 10px; }
+        .tp-url { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px;
+          margin: 12px 0 10px; font-size: 13.5px; word-break: break-all; color: var(--white);
+          background: rgba(255,255,255,.04); text-transform: none; letter-spacing: 0; }
+        .tp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+        .tp-two .dg { width: 100%; padding: 13px 6px; border-radius: 12px; font-size: 14px; }
+        .tp-seg { display: flex; gap: 8px; }
+        .tp-seg button { padding: 11px 15px; border-radius: 11px; font-size: 14px; font-weight: 700;
+          border: 1px solid var(--line); background: transparent; color: var(--powder);
+          font-family: 'Saira Condensed', sans-serif; cursor: pointer; }
+        .tp-seg button.on { background: var(--amberw); border-color: var(--amberw); color: #16213F; }
         .tp-season { display: flex; align-items: center; justify-content: space-between; gap: 10px;
           margin-bottom: 4px; }
         .tp-season b { font-size: 19px; }
@@ -8560,7 +8678,11 @@ function DugoutScorecard() {
                                     `${(t.seasons[t.seasons.length - 1] || {}).label || "Season"}, ${recOf(t)}, ${t.roster.length} players`),
                                 React.createElement("div", { className: "tm-next" },
                                     nx ? `Next: ${fmtWhen(nx)}, ${atHome ? "vs" : "at"} ${opp || "TBD"}` : "No games scheduled"),
-                                nx && React.createElement("button", { className: "dg gold tm-go", onClick: () => scoreFixture(nx) }, "Score this game"));
+                                nx
+                                    ? React.createElement("button", { className: "dg gold tm-go", onClick: () => scoreFixture(nx) }, "Score this game")
+                                    // a club you just added has nothing to score yet — send them
+                                    // to the schedule rather than leaving a dead card
+                                    : React.createElement("button", { className: "dg ghost tm-go", onClick: () => { setTeamPage(t.id); setTeamTab("schedule"); } }, "Add games to the schedule"));
                         }),
                         mine.length > 0 && React.createElement("button", { className: "dg ghost home-alt", style: { marginBottom: 10 }, onClick: () => setHomeMode(false) }, "+ Add another team"),
                         React.createElement("button", { className: "dg ghost home-alt", onClick: () => setHomeMode(false) }, "Score a one-off game"),
@@ -9773,7 +9895,28 @@ function DugoutScorecard() {
                     React.createElement("div", { className: "tp-body" },
                         React.createElement("div", { className: "tp-head" },
                             React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamPage(null) }, "\u2039 Home"),
-                            React.createElement("b", null, t.name)),
+                            React.createElement("b", null, t.name),
+                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamEdit(teamEdit && teamEdit.id === t.id ? null : { id: t.id, name: t.name, color: t.color || "#1B57A0" }) }, teamEdit && teamEdit.id === t.id ? "Done" : "Edit")),
+                        teamEdit && teamEdit.id === t.id && React.createElement("div", { className: "tp-edit" },
+                            React.createElement("label", null, "Club name",
+                                React.createElement("input", { className: "dg-in", value: teamEdit.name, onChange: (e) => setTeamEdit(Object.assign({}, teamEdit, { name: e.target.value })) })),
+                            React.createElement("div", { className: "tp-edit-row" },
+                                React.createElement("label", null, "Colour",
+                                    React.createElement("input", { type: "color", className: "dg-in", value: teamEdit.color || "#1B57A0", onChange: (e) => setTeamEdit(Object.assign({}, teamEdit, { color: e.target.value })) })),
+                                React.createElement("label", { className: "tp-crest" }, "Crest",
+                                    t.logo
+                                        ? React.createElement("img", { src: t.logo, alt: "" })
+                                        : React.createElement("span", null, "none"),
+                                    React.createElement("input", { type: "file", accept: "image/*", onChange: (e) => onTeamLogoPick(t.id, e) }))),
+                            React.createElement("div", { className: "tp-edit-row" },
+                                React.createElement("button", { className: "dg gold", onClick: () => {
+                                        const nm = (teamEdit.name || "").trim();
+                                        if (!nm) { alert("The club needs a name."); return; }
+                                        patchTeam(t.id, { name: nm, color: teamEdit.color || "" });
+                                        setTeamEdit(null);
+                                    } }, "Save"),
+                                React.createElement("button", { className: "dg ghost", onClick: () => setTeamEdit(null) }, "Cancel"),
+                                t.logo && React.createElement("button", { className: "dg ghost", onClick: () => patchTeam(t.id, { logo: "" }) }, "Remove crest"))),
                         React.createElement("div", { className: "tp-season" },
                             React.createElement("b", null, (t.seasons[t.seasons.length - 1] || {}).label || "Season"),
                             React.createElement("button", { className: "dg ghost", style: { padding: "6px 12px", fontSize: 12 }, onClick: () => {
@@ -9855,15 +9998,44 @@ function DugoutScorecard() {
                                     React.createElement("span", { className: "tp-opp" }, p.name),
                                     React.createElement("span", { className: "tp-res" }, p.pos || ""))),
                             React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, marginTop: 8 } }, `${t.roster.length} players`)),
-                        teamTab === "share" && React.createElement("div", null,
-                            React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } }, "The page parents can follow:"),
-                            React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, wordBreak: "break-all", color: "var(--amberw)" } },
-                                `${location.origin}/hub.html?event=${encodeURIComponent((t.seasons[t.seasons.length - 1] || {}).label || t.name)}`),
-                            React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 8 }, onClick: () => { try {
-                                    navigator.clipboard.writeText(`${location.origin}/hub.html?event=${encodeURIComponent((t.seasons[t.seasons.length - 1] || {}).label || t.name)}`);
-                                    alert("Link copied.");
-                                }
-                                catch (_a) { } } }, "Copy the link")),
+                        teamTab === "share" && (() => {
+                            const label = (t.seasons[t.seasons.length - 1] || {}).label || t.name;
+                            const url = `${location.origin}/hub.html?event=${encodeURIComponent(label)}`;
+                            const on = t.pageOn !== false;
+                            const mode = t.nameMode === "numbers" ? "numbers" : "names";
+                            return React.createElement("div", { className: "tp-share" },
+                                React.createElement("h3", null, "Season page"),
+                                React.createElement("p", null, "Parents and fans can follow the schedule, results, record and season stats. Games you score with a live link show a Watch live button. The page is only reachable by its link."),
+                                React.createElement("div", { className: "tp-row" },
+                                    React.createElement("span", null, "Status"),
+                                    React.createElement("b", { className: on ? "on" : "" }, on ? "On" : "Off")),
+                                React.createElement("div", { className: "tp-url" }, url),
+                                React.createElement("div", { className: "tp-two" },
+                                    React.createElement("button", { className: "dg ghost", onClick: () => {
+                                            if (on && !window.confirm("Turn the season page off? The link stops working for anyone you have given it to."))
+                                                return;
+                                            patchTeam(t.id, { pageOn: !on });
+                                        } }, on ? "Turn off season page" : "Turn on season page"),
+                                    React.createElement("button", { className: "dg ghost", disabled: !on, onClick: () => {
+                                            if (navigator.share) { navigator.share({ title: `${t.name} \u2014 ${label}`, url }).catch(() => { }); return; }
+                                            try { navigator.clipboard.writeText(url); alert("Link copied."); } catch (_a) { }
+                                        } }, "Share link")),
+                                // Children's names on a page one share away from anyone. Numbers
+                                // only is the safe default to offer, and it is one tap.
+                                React.createElement("div", { className: "tp-row names" },
+                                    React.createElement("span", null, "Player names"),
+                                    React.createElement("div", { className: "tp-seg" },
+                                        React.createElement("button", { className: mode === "names" ? "on" : "", onClick: () => patchTeam(t.id, { nameMode: "names" }) }, "Show names"),
+                                        React.createElement("button", { className: mode === "numbers" ? "on" : "", onClick: () => patchTeam(t.id, { nameMode: "numbers" }) }, "Numbers only"))),
+                                React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 14 }, disabled: !on, onClick: () => {
+                                        const k2 = lcName(t.name);
+                                        const mine = games.filter((g) => lcName(g.away && g.away.name) === k2 || lcName(g.home && g.home.name) === k2);
+                                        mine.forEach((g) => publishSavedGameSmart(g, () => { }));
+                                        const fx = schedule.filter((r) => !r.played && (lcName(r.away) === k2 || lcName(r.home) === k2));
+                                        fx.forEach((r) => publishFixture(r, false));
+                                        alert(`Sent ${mine.length} result${mine.length === 1 ? "" : "s"} and ${fx.length} upcoming game${fx.length === 1 ? "" : "s"} to the season page.`);
+                                    } }, "Send update now"));
+                        })(),
                         null),
                     React.createElement("div", { className: "tp-tabs" },
                         [["schedule", "Schedule"], ["stats", "Stats"], ["roster", "Roster"], ["share", "Share"]]
