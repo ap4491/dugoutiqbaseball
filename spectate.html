@@ -385,10 +385,13 @@
       <path d="M33 98 L33 76 M287 98 L287 76" stroke="#F5C518" stroke-width="2.2"
             stroke-linecap="round" opacity=".8"/>
 
-      <!-- infield skin, with the grass diamond cut inside it -->
-      <path d="M160 203 L246 129 Q160 35 74 129 Z" fill="url(#skin)"/>
-      <path d="M160 184 L227 135 L160 105 L93 135 Z" fill="#23743e"/>
-      <path d="M160 184 L227 135 L160 105 L93 135 Z" fill="none"
+      <!-- Infield skin, with the grass diamond cut inside it. The grass is a
+           true parallel offset of the four base paths, so the dirt is the same
+           width all the way round; eyeballing the corners made the paths fat at
+           first and third and thin everywhere else. -->
+      <path d="M160 202 L262 124 Q160 34 58 124 Z" fill="url(#skin)"/>
+      <path d="M160 182 L219 137 L160 105 L101 137 Z" fill="#23743e"/>
+      <path d="M160 182 L219 137 L160 105 L101 137 Z" fill="none"
             stroke="rgba(255,255,255,.10)" stroke-width="1"/>
 
       <!-- mound and the plate circle -->
