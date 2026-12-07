@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "265"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "266"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -6308,6 +6308,33 @@ function DugoutScorecard() {
             gdate: (game && game.date) || gameDate || "",
             gtime: (game && game.gameTime) || gameTime || "",
             gfield: (game && game.fieldName) || fieldName || "",
+            // The spectator Box score tab reads from `full`. Only the archived
+            // final used to carry it, so a game in progress showed no box score
+            // at all. This is the trimmed version: batting and pitching lines,
+            // nothing else. It rides the private ?code= snapshot only — the
+            // public hub index is built separately and stays team-level.
+            full: {
+                v: 1,
+                lineup: {
+                    away: (g.lineup.away || []).map((pl) => ({ name: pl.name, num: pl.num || "" })),
+                    home: (g.lineup.home || []).map((pl) => ({ name: pl.name, num: pl.num || "" })),
+                },
+                stats: g.stats,
+                pitchers: {
+                    away: (g.pitchers.away || []).map((pt) => ({
+                        name: pt.name, num: pt.num || "", outs: pt.outs || 0, h: pt.h || 0,
+                        r: pt.r || 0, er: Math.max(0, (pt.r || 0) - (pt.uer || 0)),
+                        bb: pt.bb || 0, hbp: pt.hbp || 0, k: pt.k || 0, pitches: pt.pitches || 0,
+                    })),
+                    home: (g.pitchers.home || []).map((pt) => ({
+                        name: pt.name, num: pt.num || "", outs: pt.outs || 0, h: pt.h || 0,
+                        r: pt.r || 0, er: Math.max(0, (pt.r || 0) - (pt.uer || 0)),
+                        bb: pt.bb || 0, hbp: pt.hbp || 0, k: pt.k || 0, pitches: pt.pitches || 0,
+                    })),
+                },
+                teams: { away: { name: teams.away.name, color: teams.away.color },
+                    home: { name: teams.home.name, color: teams.home.color } },
+            },
             linescore: g.linescore.map((r) => ({ away: r.away, home: r.home })),
             // Full game so spectators can scroll to the first inning. Capped
             // high only as a runaway guard — a 9-inning game is ~150 entries,

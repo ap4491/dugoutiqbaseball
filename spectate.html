@@ -465,8 +465,9 @@
   function boxHTML(s){
     const f = s.full;
     if (!f || !f.stats || !f.lineup)
-      return '<div class="msg">The box score isn\'t part of this broadcast.<br>'
-        + '<span style="font-size:11px;opacity:.7">Games shared with an older version of the app only send the live view.</span></div>';
+      return '<div class="msg">No box score yet.<br>'
+        + '<span style="font-size:11px;opacity:.7">It fills in once the scorer is on v266 or later \u2014 '
+        + 'games shared from an older version only send the live view.</span></div>';
     let out = "";
     ["away","home"].forEach((sd) => {
       const nm = (f.teams && f.teams[sd] && f.teams[sd].name) || (s[sd] && s[sd].name) || sd;
@@ -489,7 +490,8 @@
           + '<th>ER</th><th>BB</th><th>K</th><th>P</th></tr></thead><tbody>';
         ps.forEach((p) => {
           out += `<tr><td class="l">${p.num ? "#" + esc(p.num) + " " : ""}${esc(p.name||"")}</td>`
-            + `<td>${ipOf(p.outs)}</td><td>${p.h||0}</td><td>${p.r||0}</td><td>${p.er||0}</td>`
+            + `<td>${ipOf(p.outs)}</td><td>${p.h||0}</td><td>${p.r||0}</td>`
+            + `<td>${p.er != null ? p.er : Math.max(0, (p.r||0) - (p.uer||0))}</td>`
             + `<td>${p.bb||0}</td><td>${p.k||0}</td><td>${p.pitches||0}</td></tr>`;
         });
         out += "</tbody></table>";
