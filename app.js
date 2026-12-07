@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "264"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "265"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -5394,11 +5394,13 @@ function DugoutScorecard() {
     const [teamLinks, setTeamLinks] = useState(() => loadLinksLS());
     const [teamPage, setTeamPage] = useState(null); // club id whose page is open
     const [teamTab, setTeamTab] = useState("schedule");
+    // v264: the team-first home is the default. Only an explicit "0" — set by
+    // tapping "Use the old setup screen" — keeps the old screen on open.
     const [homeMode, setHomeMode] = useState(() => { try {
-        return localStorage.getItem("dugoutiq-home-v1") === "1";
+        return localStorage.getItem("dugoutiq-home-v1") !== "0";
     }
     catch (_a) {
-        return false;
+        return true;
     } });
     // Build/refresh the team model from what already exists. Additive only, and
     // it runs after the games have loaded so it sees the full picture.
@@ -8581,6 +8583,7 @@ function DugoutScorecard() {
             })(),
             licensed && phase === "setup" && !homeMode && (React.createElement(React.Fragment, null,
                 React.createElement("div", { className: "btnrow", style: { marginBottom: 14, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" } },
+                    React.createElement("button", { className: "dg ghost", onClick: () => { setHomeMode(true); try { localStorage.setItem("dugoutiq-home-v1", "1"); } catch (_a) { } } }, "← Team home"),
                     React.createElement("button", { className: "dg ghost", onClick: () => setGamesOpen(true) },
                         "\uD83D\uDCC1 Saved games",
                         games.length ? ` (${games.length})` : ""),
