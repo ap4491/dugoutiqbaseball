@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "271"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "272"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -10143,7 +10143,7 @@ function DugoutScorecard() {
                             React.createElement("button", { className: "dg ghost", onClick: () => { try { navigator.clipboard.writeText(f.roster || ""); alert("Roster copied."); } catch (_a) { } } }, "Copy"),
                             React.createElement("button", { className: "dg ghost", onClick: () => { try { navigator.clipboard.readText().then((v) => set({ roster: v || "" })).catch(() => { }); } catch (_a) { } } }, "Paste")),
                         React.createElement("textarea", { className: "dg-in fx-rost", rows: 7, value: f.roster,
-                            placeholder: "4 Ty Harlow\n5 Lexie Plummer", onChange: (e) => set({ roster: e.target.value }) }),
+                            placeholder: "1 Batter 1\n2 Batter 2\n3 Batter 3", onChange: (e) => set({ roster: e.target.value }) }),
                         f.rosterKnown > 0 && React.createElement("p", { className: "tf-note" }, `${f.rosterKnown} players, remembered from last time.`),
 
                         React.createElement("div", { className: "fx-lab" }, "Not scoring this one in the app?",
@@ -10174,7 +10174,7 @@ function DugoutScorecard() {
                             React.createElement("b", null, f.id ? "Edit club" : "New club")),
                         React.createElement("div", { className: "tp-edit" },
                             React.createElement("label", null, "Club name",
-                                React.createElement("input", { className: "dg-in", value: f.name, placeholder: "Barrington Bluejays",
+                                React.createElement("input", { className: "dg-in", value: f.name, placeholder: "Club name",
                                     onChange: (e) => set({ name: e.target.value }), autoFocus: !f.id })),
                             React.createElement("label", null, "Season",
                                 React.createElement("input", { className: "dg-in", value: f.season, placeholder: "2027 Season",
@@ -10206,7 +10206,10 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg gold", style: { width: "100%", marginTop: 16, fontSize: 17, padding: "14px 0" },
                             onClick: saveTeamForm }, f.id ? "Save club" : "Save club and open it")));
             })(),
-            teamPage && (() => {
+            // The club page and these sheets are both position:fixed at the same
+            // z-index, so whichever renders last wins. The club page is last, and
+            // it was painting straight over the sheet opened from it.
+            teamPage && !fxSheet && !teamForm && (() => {
                 const t = teams2.find((x) => x.id === teamPage);
                 if (!t)
                     return null;
