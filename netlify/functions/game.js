@@ -145,14 +145,37 @@ exports.handler = async (event) => {
     if (event.httpMethod === "GET") {
       const q = event.queryStringParameters || {};
 
+      // ?ping=1 — proves the function is alive and reports what's in the index,
+      // without reading a single blob. If this works and ?list=1 hangs, the
+      // problem is the volume of reads, not the function.
+      if (q.ping) {
+        let n = -1, cn = -1;
+        try { const l = await pub.list(); n = (l && l.blobs ? l.blobs.length : 0); } catch (e) { n = -2; }
+        try { const c = crests ? await crests.list() : null; cn = c && c.blobs ? c.blobs.length : -1; } catch (e) { cn = -2; }
+        return json(200, { ok: true, ping: true, listed: n, crests: cn, node: process.version });
+      }
+
       if (q.list) {
         let listing;
-        try { listing = await pub.list(); } catch (e) { return json(200, { ok: true, games: [] }); }
+        // A failed listing used to return an empty array, which the hub showed
+        // as "no games are being shared" — a broken store looking like a quiet
+        // day. Say what happened instead.
+        try { listing = await pub.list(); }
+        catch (e) {
+          return json(200, { ok: true, games: [], warn: "Listing failed: " + ((e && e.message) || e) });
+        }
         const keys = (listing && listing.blobs ? listing.blobs : []).map((b) => b.key);
         const now = Date.now();
         const games = [];
-        const settled = await Promise.all(keys.map((k) =>
-          pub.get(k, { type: "json" }).then((e) => ({ k, e })).catch(() => ({ k, e: null }))));
+        const MAX_ENTRIES = 300;
+        const use = keys.slice(0, MAX_ENTRIES);
+        const settled = [];
+        // batches of 20: unbounded parallelism can exhaust connections and stall
+        for (let i = 0; i < use.length; i += 20) {
+          const part = await Promise.all(use.slice(i, i + 20).map((k) =>
+            pub.get(k, { type: "json" }).then((e) => ({ k, e })).catch(() => ({ k, e: null }))));
+          settled.push(...part);
+        }
         settled.forEach(({ k, e }) => {
           if (!e) return;
           // Expired entries are HIDDEN, not deleted. Deleting on a read path
@@ -181,9 +204,11 @@ exports.handler = async (event) => {
             if (g2.home) wanted.add(String(g2.home).trim().toLowerCase());
           });
           const want = keys.filter((k) => wanted.has(k));
-          const got = await Promise.all(want.map((k) =>
-            crests.get(k, { type: "json" }).then((c) => ({ k, c })).catch(() => ({ k, c: null }))));
-          got.forEach(({ k, c }) => { if (c) teams[k] = { color: c.color || "", logo: c.logo || "" }; });
+          for (let i = 0; i < want.length; i += 20) {
+            const got = await Promise.all(want.slice(i, i + 20).map((k) =>
+              crests.get(k, { type: "json" }).then((c) => ({ k, c })).catch(() => ({ k, c: null }))));
+            got.forEach(({ k, c }) => { if (c) teams[k] = { color: c.color || "", logo: c.logo || "" }; });
+          }
         } catch (e) { teams = {}; }
         // never let the payload approach the function's response limit
         let bytes = 0;
