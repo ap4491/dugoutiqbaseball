@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "276"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "277"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -8775,6 +8775,10 @@ function DugoutScorecard() {
         .home-alt { width: 100%; font-size: 16px; padding: 15px 0; border-radius: 12px; }
         .home-sec { font-size: 15px; font-weight: 800; letter-spacing: .02em; margin: 24px 0 9px; }
         .home-note { color: var(--powder); font-size: 13.5px; line-height: 1.5; margin: 0 0 8px; }
+        button.dg.home-menu { display: flex; align-items: center; justify-content: space-between;
+          width: 100%; margin-bottom: 8px; padding: 15px 16px; border-radius: 12px;
+          font-size: 16px; text-align: left; }
+        button.dg.home-menu b { color: var(--powder); font-weight: 700; font-size: 15px; }
         .home-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
         .home-row2 button.dg { width: 100%; border-radius: 12px; padding: 13px 6px; font-size: 14px; }
         .ev-card { display: block; width: 100%; text-align: left; font: inherit; color: var(--white);
@@ -8870,10 +8874,17 @@ function DugoutScorecard() {
                 // Home, mirroring the gear. A game in progress is left running —
                 // it comes back from the Resume card on the home screen.
                 licensed && !(phase === "setup" && homeMode) && (React.createElement("button", { className: "home-btn", onClick: () => {
-                        setTeamPage(null); setFxSheet(null); setTeamForm(null);
+                        setFxSheet(null); setTeamForm(null);
                         if (phase !== "setup") setPhase("setup");
                         setHomeMode(true);
                         try { localStorage.setItem("dugoutiq-home-v1", "1"); } catch (_a) { }
+                        // If this game belongs to one of your clubs, Home means that
+                        // club's page — not the top menu two taps away from it.
+                        const mineNow = teams2.filter((x) => x.isMine);
+                        const own = mineNow.find((x) => lcName(x.name) === lcName(teams.away.name)
+                            || lcName(x.name) === lcName(teams.home.name));
+                        setTeamPage(own ? own.id : null);
+                        if (own) setTeamTab("schedule");
                     }, "aria-label": "Home", title: "Home" }, "\u2302")),
                 licensed && (React.createElement("button", { className: "gear-btn", onClick: () => setSettingsOpen(true), "aria-label": "Settings", title: "Settings" }, "\u2699\uFE0F"))),
             !licensed && (React.createElement("div", { className: "setup-card license-card" },
@@ -8987,7 +8998,7 @@ function DugoutScorecard() {
 
                         React.createElement("h3", { className: "home-sec" }, "Events"),
                         evNames.length === 0
-                            ? React.createElement("p", { className: "home-note" }, "Tournaments and seasons you set up show up here, with their schedule and standings.")
+                            ? React.createElement("p", { className: "home-note" }, "Tournaments you set up show up here, with their schedule and standings. A season lives on the club itself.")
                             : evNames.map((n) => {
                                 const s = evSummary(n);
                                 const bits = [
@@ -9001,31 +9012,23 @@ function DugoutScorecard() {
                                     React.createElement("b", null, n),
                                     React.createElement("span", null, bits.join(", ")));
                             }),
-                        React.createElement("div", { className: "home-row2" },
-                            React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("tournament"); setSchedOpen(true); } }, "Add a tournament"),
-                            React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("season"); setSchedOpen(true); } }, "Add a season")),
+                        React.createElement("button", { className: "dg ghost home-alt", style: { marginTop: 8 },
+                            onClick: () => { setSchedMode("tournament"); setSchedOpen(true); } }, "Add a tournament"),
 
-                        React.createElement("h3", { className: "home-sec" }, games.length ? `Saved games (${games.length})` : "Saved games"),
-                        games.length === 0
-                            ? React.createElement("p", { className: "home-note" }, "Games you score show up here.")
-                            : recent.map((gm) => {
-                                const played = gm.date || (gm.snapshot && gm.snapshot.game && gm.snapshot.game.date) || null;
-                                const dstr = (played ? new Date(played + "T00:00:00") : new Date(gm.savedAt))
-                                    .toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-                                const tag = [gm.eventName, gm.stage, gm.gnum ? `Gm ${gm.gnum}` : ""].filter(Boolean).join(" · ");
-                                const hasBox = !!(gm.snapshot && gm.snapshot.game);
-                                return React.createElement("button", { className: "sgm", key: gm.id, onClick: () => (hasBox ? reopenGame(gm) : setArchiveView(gm)) },
-                                    React.createElement("b", null, `${gm.away.name} ${gm.awayRuns} — ${gm.homeRuns} ${gm.home.name}`),
-                                    React.createElement("span", null, dstr + (tag ? " · " + tag : "")));
-                            }),
-                        games.length > 0 && React.createElement("div", { className: "home-row2" },
-                            React.createElement("button", { className: "dg ghost", onClick: () => setGamesOpen(true) }, `All ${games.length} games`),
-                            React.createElement("button", { className: "dg ghost", onClick: () => {
-                                    if (!seasonTeam) setSeasonTeam(seasonTeamList()[0] || "");
-                                    setSeasonSort({ col: "ab", dir: -1 });
-                                    setSeasonOpen(true);
-                                } }, "Season stats")),
-
+                        React.createElement("h3", { className: "home-sec" }, "More"),
+                        React.createElement("button", { className: "dg ghost home-menu", onClick: () => setGamesOpen(true) },
+                            React.createElement("span", null, "Saved games"),
+                            React.createElement("b", null, games.length ? `${games.length} \u203a` : "\u203a")),
+                        React.createElement("button", { className: "dg ghost home-menu", onClick: () => {
+                                if (!seasonTeam) setSeasonTeam(seasonTeamList()[0] || "");
+                                setSeasonSort({ col: "ab", dir: -1 });
+                                setSeasonOpen(true);
+                            } },
+                            React.createElement("span", null, "Season stats"),
+                            React.createElement("b", null, "\u203a")),
+                        React.createElement("button", { className: "dg ghost home-menu", onClick: () => restoreFromHub() },
+                            React.createElement("span", null, "Restore games from the hub"),
+                            React.createElement("b", null, "\u203a")),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 26, fontSize: 12 }, onClick: () => { setHomeMode(false); try { localStorage.setItem("dugoutiq-home-v1", "0"); } catch (_a) { } } }, "Use the old setup screen")));
             })(),
             licensed && phase === "setup" && !homeMode && (React.createElement(React.Fragment, null,
@@ -10356,7 +10359,20 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 6, borderStyle: "dashed" },
                             onClick: () => set({ roster: f.roster.concat([{ num: "", name: "", pos: "" }]) }) }, "+ Add a player"),
                         React.createElement("button", { className: "dg gold", style: { width: "100%", marginTop: 16, fontSize: 17, padding: "14px 0" },
-                            onClick: saveTeamForm }, f.id ? "Save club" : "Save club and open it")));
+                            onClick: saveTeamForm }, f.id ? "Save club" : "Save club and open it"),
+                        // Deleting a club removes the club only. Its saved games and
+                        // the schedule stay exactly where they are.
+                        f.id && React.createElement("button", { className: "dg danger-btn", style: { width: "100%", marginTop: 12 },
+                            onClick: () => {
+                                const nmv = (f.name || "this club").trim();
+                                if (!window.confirm(`Delete ${nmv}? Its games and schedule are kept \u2014 only the club is removed.`))
+                                    return;
+                                const next = teams2.filter((x) => x.id !== f.id);
+                                setTeams2(next);
+                                persistTeams(next);
+                                setTeamForm(null);
+                                setTeamPage(null);
+                            } }, "Delete club")));
             })(),
             // The club page and these sheets are both position:fixed at the same
             // z-index, so whichever renders last wins. The club page is last, and
@@ -10442,7 +10458,7 @@ function DugoutScorecard() {
                                     home: lcName(r.home) === k, venue: r.field, fx: r }))
                                 .concat(played.map((g) => { const L = line(g);
                                     return { d: g.date, t: g.gameTime, opp: L.opp, home: L.home,
-                                        venue: g.fieldName, res: L }; }));
+                                        venue: g.fieldName, res: L, gm: g }; }));
                             const byMonth = {};
                             all.forEach((x) => { const m = monthOf(x.d); (byMonth[m] = byMonth[m] || []).push(x); });
                             const months = Object.keys(byMonth).sort((a, b) => {
@@ -10466,7 +10482,10 @@ function DugoutScorecard() {
                                         x.res
                                             ? React.createElement("span", { className: `gc-res ${x.res.res}` }, x.res.res, " ", x.res.score)
                                             : React.createElement("span", { className: "gc-time" }, t12(x.t)),
-                                        x.fx ? () => openFxSheet(t, x.fx) : null)))),
+                                        // a finished game opens its box score, play-by-play
+                                        // and decisions; an upcoming one opens the game sheet
+                                        x.fx ? () => openFxSheet(t, x.fx)
+                                            : x.gm ? () => { setTeamPage(null); reopenGame(x.gm); } : null)))),
                             !fixtures.length && !played.length && React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, "No games yet. Add a schedule and they'll appear here.")); })(),
                         teamTab === "stats" && React.createElement("div", null,
                             React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, `${played.length} games scored.`),
