@@ -125,10 +125,14 @@
   const params = new URLSearchParams(location.search);
   // accept ?event=, ?ev= or the older ?e=
   let CRESTS = {}; // team name -> {color, logo}
-  const crestOf = (name, fallbackLogo, fallbackColor) => {
+  const crestOf = (name, fallbackLogo, fallbackColor, fallbackTrim) => {
     const c = CRESTS[String(name || "").trim().toLowerCase()] || {};
-    return { logo: c.logo || fallbackLogo || "", color: c.color || fallbackColor || "" };
+    return { logo: c.logo || fallbackLogo || "", color: c.color || fallbackColor || "",
+             color2: c.color2 || fallbackTrim || "" };
   };
+  // A club with a trim colour gets a split chip; one colour renders flat.
+  const chipFill = (color, trim) => !color ? ""
+    : trim ? `linear-gradient(135deg, ${color} 0 50%, ${trim} 50% 100%)` : color;
   const evName = (params.get("event") || params.get("ev") || params.get("e") || "").trim();
   // Which scorer's hub this page shows. Without it you get the legacy shared
   // index, so old links keep working.
@@ -164,8 +168,8 @@
     return `
       <${tag} class="g${inert ? " manual" : ""}"${href}>
         <div class="teams">
-          ${team(g.away, crestOf(g.away, g.al, g.ac).color, g.sched ? "\u2014" : g.sA, aWin, g.over && !aWin, crestOf(g.away, g.al, g.ac).logo)}
-          ${team(g.home, crestOf(g.home, g.hl, g.hc).color, g.sched ? "\u2014" : g.sH, hWin, g.over && !hWin, crestOf(g.home, g.hl, g.hc).logo)}
+          ${team(g.away, chipFill(crestOf(g.away, g.al, g.ac, g.ac2).color, crestOf(g.away, g.al, g.ac, g.ac2).color2), g.sched ? "\u2014" : g.sA, aWin, g.over && !aWin, crestOf(g.away, g.al, g.ac).logo)}
+          ${team(g.home, chipFill(crestOf(g.home, g.hl, g.hc, g.hc2).color, crestOf(g.home, g.hl, g.hc, g.hc2).color2), g.sched ? "\u2014" : g.sH, hWin, g.over && !hWin, crestOf(g.home, g.hl, g.hc).logo)}
         </div>
         <div class="state">
           ${g.sched

@@ -898,7 +898,7 @@ const readHubId = () => { try {
     return v;
 }
 catch (_a) { return ""; } };
-const APP_VERSION = "281"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "282"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -1206,7 +1206,7 @@ const newTeamId = () => "t" + Date.now().toString(36) + Math.random().toString(3
 const freshTeam = (name) => ({
     id: newTeamId(),
     name: (name || "").trim(),
-    color: "", logo: "",
+    color: "", color2: "", logo: "",
     pageOn: true,         // is the season page reachable by its link
     nameMode: "names",    // "names" | "numbers" — what the season page shows
 
@@ -1991,7 +1991,13 @@ function DugoutScorecard() {
     const teamCrest = (name, rosterFirst) => {
         const k = lc(name);
         if (!k)
-            return { color: "", logo: "" };
+            return { color: "", color2: "", logo: "" };
+        // A saved club is the best source for its own colours — the roster
+        // store never carried a trim colour.
+        for (const c of teams2) {
+            if (lcName(c.name) === lcName(name) && (c.logo || c.color))
+                return { color: c.color || "", color2: c.color2 || "", logo: c.logo || "" };
+        }
         if (rosterFirst) {
             for (const r of rosters) {
                 if (lc(r.name) === k && (r.logo || r.color))
@@ -2531,8 +2537,8 @@ function DugoutScorecard() {
                     hub: hubId, code: row.code, list: true,
                     snap: {
                         v: APP_VERSION, over: false, sched: true,
-                        away: { name: (row.away || "TBD").trim(), runs: 0, color: teamCrest(row.away).color, logo: teamCrest(row.away).logo },
-                        home: { name: (row.home || "TBD").trim(), runs: 0, color: teamCrest(row.home).color, logo: teamCrest(row.home).logo },
+                        away: { name: (row.away || "TBD").trim(), runs: 0, color: teamCrest(row.away).color, color2: teamCrest(row.away).color2, logo: teamCrest(row.away).logo },
+                        home: { name: (row.home || "TBD").trim(), runs: 0, color: teamCrest(row.home).color, color2: teamCrest(row.home).color2, logo: teamCrest(row.home).logo },
                         inning: 0, half: "top", linescore: [], log: [],
                         ev: (row.event || "").trim(), stage: (row.stage || "").trim(),
                         evlogo: evLogo || "", evtitle: evTitle || "",
@@ -5580,6 +5586,7 @@ function DugoutScorecard() {
         id: t ? t.id : null,
         name: t ? t.name : "",
         color: (t && t.color) || "#1B57A0",
+        color2: (t && t.color2) || "",
         logo: (t && t.logo) || "",
         season: (t && (t.seasons[t.seasons.length - 1] || {}).label) || `${new Date().getFullYear()} Season`,
         roster: t && t.roster.length ? t.roster.map((p) => ({ num: p.num || "", name: p.name || "", pos: p.pos || "" }))
@@ -5623,11 +5630,12 @@ function DugoutScorecard() {
                 const seasons = x.seasons.length
                     ? x.seasons.map((sn, i) => (i === x.seasons.length - 1 ? Object.assign({}, sn, { label }) : sn))
                     : [{ id: "s" + Date.now(), label }];
-                return Object.assign({}, x, { name: nm2, color: f.color || "", logo: f.logo || "", roster, seasons });
+                return Object.assign({}, x, { name: nm2, color: f.color || "", color2: f.color2 || "", logo: f.logo || "", roster, seasons });
             });
         } else {
             const t = freshTeam(nm2);
             t.color = f.color || "";
+            t.color2 = f.color2 || "";
             t.logo = f.logo || "";
             t.roster = roster;
             t.seasons = [{ id: "s" + Date.now(), label }];
@@ -9002,7 +9010,9 @@ function DugoutScorecard() {
                                 React.createElement("button", { className: "tm-top", onClick: () => { setTeamPage(t.id); setTeamTab("schedule"); } },
                                     t.logo
                                         ? React.createElement("img", { className: "tm-logo", src: t.logo, alt: "" })
-                                        : React.createElement("span", { className: "tm-logo blank", style: t.color ? { background: t.color } : null }),
+                                        : React.createElement("span", { className: "tm-logo blank", style: t.color
+                                            ? { background: t.color2 ? `linear-gradient(135deg, ${t.color} 0 50%, ${t.color2} 50% 100%)` : t.color }
+                                            : null }),
                                     React.createElement("div", { className: "tm-id" },
                                         React.createElement("b", null, t.name))),
                                 React.createElement("div", { className: "tm-sub" },
@@ -10394,6 +10404,13 @@ function DugoutScorecard() {
                                 React.createElement("label", { className: "tp-colour" }, "Colour",
                                     React.createElement("input", { type: "color", className: "dg-in", value: f.color || "#1B57A0",
                                         onChange: (e) => set({ color: e.target.value }) })),
+                                // Most clubs are two colours. The second is optional:
+                                // left empty, everything renders in the first alone.
+                                React.createElement("label", { className: "tp-colour" }, "Trim",
+                                    React.createElement("input", { type: "color", className: "dg-in", value: f.color2 || "#F5C518",
+                                        onChange: (e) => set({ color2: e.target.value }) })),
+                                f.color2 && React.createElement("button", { className: "dg ghost", style: { flex: "0 0 auto", alignSelf: "flex-end" },
+                                    onClick: () => set({ color2: "" }) }, "No trim"),
                                 React.createElement("label", { className: "tp-crest" }, "Crest",
                                     React.createElement("div", { className: "crest-box" },
                                         f.logo
