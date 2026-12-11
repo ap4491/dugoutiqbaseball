@@ -885,7 +885,20 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "278"; // shown in Settings; keep in step with the sw.js cache version
+const HUB_KEY = "dugoutiq-hub-v1";
+const newHubId = () => {
+    let out = "";
+    const alpha = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I/O/0/1 to read aloud
+    for (let i = 0; i < 6; i++) out += alpha[Math.floor(Math.random() * alpha.length)];
+    return out;
+};
+const readHubId = () => { try {
+    let v = (localStorage.getItem(HUB_KEY) || "").trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,12}$/.test(v)) { v = newHubId(); localStorage.setItem(HUB_KEY, v); }
+    return v;
+}
+catch (_a) { return ""; } };
+const APP_VERSION = "280"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -2020,7 +2033,7 @@ function DugoutScorecard() {
         fetch(LIVE_ENDPOINT, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code, list: false, snap: { v: APP_VERSION, unlisted: true } }),
+            body: JSON.stringify({ hub: hubId, code, list: false, snap: { v: APP_VERSION, unlisted: true } }),
         }).catch(() => { });
         setGames((list) => {
             const next = list.map((r) => (r.id === rec.id ? Object.assign({}, r, { liveCode: null }) : r));
@@ -2034,7 +2047,7 @@ function DugoutScorecard() {
     // didn't publish (or published before it started recording codes).
     const loadHubList = () => {
         setHubList({ loading: true, games: [] });
-        fetch(LIVE_ENDPOINT + "?list=1", { cache: "no-store" })
+        fetch(LIVE_ENDPOINT + "?list=1&h=" + encodeURIComponent(hubId), { cache: "no-store" })
             .then((r) => r.json())
             .then((d) => setHubList({ loading: false, games: (d && d.games) || [] }))
             .catch(() => setHubList({ loading: false, games: [], error: true }));
@@ -2045,7 +2058,7 @@ function DugoutScorecard() {
         fetch(LIVE_ENDPOINT, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ code, list: false, snap: { v: APP_VERSION, unlisted: true } }),
+            body: JSON.stringify({ hub: hubId, code, list: false, snap: { v: APP_VERSION, unlisted: true } }),
         }).catch(() => { });
         setHubList((h) => ({ loading: false, games: (h.games || []).filter((g) => g.code !== code) }));
         setGames((list) => {
@@ -2304,7 +2317,7 @@ function DugoutScorecard() {
             catch (_a) { } });
     };
     const restoreFromHub = () => {
-        fetch(LIVE_ENDPOINT + "?list=1", { cache: "no-store" })
+        fetch(LIVE_ENDPOINT + "?list=1&h=" + encodeURIComponent(hubId), { cache: "no-store" })
             .then((r) => r.json())
             .then((d) => {
                 const entries = ((d && d.games) || []).filter((g) => g.over && !g.sched && !g.manual);
@@ -2377,7 +2390,7 @@ function DugoutScorecard() {
     };
     const publishSavedGameSmart = (rec, done) => {
         const base = enrichFromSchedule(rec);
-        fetch(LIVE_ENDPOINT + "?list=1", { cache: "no-store" })
+        fetch(LIVE_ENDPOINT + "?list=1&h=" + encodeURIComponent(hubId), { cache: "no-store" })
             .then((r) => r.json())
             .then((d) => {
                 const mine = ((d && d.games) || []).find((g) => (base.liveCode && g.code === base.liveCode)
@@ -2513,9 +2526,9 @@ function DugoutScorecard() {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(remove
-                ? { code: row.code, list: false, snap: { v: APP_VERSION, sched: true } }
+                ? { hub: hubId, code: row.code, list: false, snap: { v: APP_VERSION, sched: true } }
                 : {
-                    code: row.code, list: true,
+                    hub: hubId, code: row.code, list: true,
                     snap: {
                         v: APP_VERSION, over: false, sched: true,
                         away: { name: (row.away || "TBD").trim(), runs: 0, color: teamCrest(row.away).color, logo: teamCrest(row.away).logo },
@@ -2564,7 +2577,7 @@ function DugoutScorecard() {
             catch (_a) { }
             return;
         }
-        fetch(LIVE_ENDPOINT + "?list=1", { cache: "no-store" })
+        fetch(LIVE_ENDPOINT + "?list=1&h=" + encodeURIComponent(hubId), { cache: "no-store" })
             .then((r) => r.json())
             .then((d) => {
                 if (!d || !d.ok || !Array.isArray(d.games))
@@ -5453,6 +5466,11 @@ function DugoutScorecard() {
     // The game sheet opened from a club's schedule. id === null is a new game.
     const [fxSheet, setFxSheet] = useState(null);
     const [fxDrag, setFxDrag] = useState(null); // {from, cur, y0} while dragging a batter
+    // This install's hub. Every publish carries it, and the hub page filters by
+    // it, so another city's scorer never sees these games on their own hub.
+    const [hubId, setHubId] = useState(readHubId);
+    const hubLink = (ev) => `${location.origin}/hub.html?h=${encodeURIComponent(hubId)}`
+        + (ev ? `&event=${encodeURIComponent(ev)}` : "");
     const rosterToText = (lineup) => (lineup || [])
         .map((p) => `${String(p.num || "").trim()} ${String(p.name || "").trim()}`.trim())
         .filter(Boolean).join("\n");
@@ -9477,6 +9495,19 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("tournament"); setSchedOpen(true); } }, "\uD83C\uDFC6 Tournament schedule")),
                     React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 10 }, onClick: loadHubList }, "\uD83D\uDCE1 What\u2019s on the games hub"),
                     React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 10 }, onClick: restoreFromHub }, "\u2B07 Restore missing games from the hub"),
+                    React.createElement("div", { style: { border: "1px solid var(--line)", borderRadius: 12, padding: 11, marginBottom: 10 } },
+                        React.createElement("div", { className: "sit-sec" }, "Your hub"),
+                        React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 12, lineHeight: 1.45, margin: "0 0 8px" } },
+                            "Your games publish to your own hub, so another scorer\u2019s games never show up on it. Put this code into a second device, or give it to an assistant scorer, and you share one hub."),
+                        React.createElement("div", { className: "limitrow", style: { gridTemplateColumns: "1fr auto" } },
+                            React.createElement("input", { className: "dg-in", style: { textTransform: "uppercase", letterSpacing: ".18em", fontSize: 18, textAlign: "center" },
+                                value: hubId, maxLength: 12, "aria-label": "Hub code",
+                                onChange: (e) => { const v = e.target.value.trim().toUpperCase();
+                                    setHubId(v);
+                                    if (/^[A-Z0-9]{4,12}$/.test(v)) { try { localStorage.setItem(HUB_KEY, v); } catch (_a) { } } } }),
+                            React.createElement("button", { className: "dg ghost", onClick: () => { try {
+                                    navigator.clipboard.writeText(hubLink("")); alert("Hub link copied.");
+                                } catch (_a) { } } }, "Copy link"))),
                     teams2.length > 0 && React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 10 }, onClick: () => {
                             const mine = teams2.filter((t) => t.isMine);
                             const opp = teams2.filter((t) => !t.isMine);
@@ -9506,6 +9537,37 @@ function DugoutScorecard() {
                                                 React.createElement("span", { style: { display: "block", color: "var(--powder)", fontSize: 11 } },
                                                     [g.gdate, g.gnum ? `Game ${g.gnum}` : "", g.gfield, g.ev, g.sched ? "upcoming" : (g.over ? "final" : "live"), g.code].filter(Boolean).join(" \u00b7 "))),
                                             React.createElement("button", { className: "rm", onClick: () => unlistCode(g.code), title: "Remove from the hub", "aria-label": "Remove" }, "\u2298")))),
+                        !hubList.loading && !hubList.error && hubList.games.length > 0
+                            && React.createElement("button", { className: "dg danger-btn", style: { width: "100%", marginTop: 8 },
+                                onClick: async () => {
+                                    const n = hubList.games.length;
+                                    if (!window.confirm(`Remove all ${n} card${n === 1 ? "" : "s"} from the hub?\n\n`
+                                        + "Your saved games stay on this device. Anyone holding a spectator link "
+                                        + "will see nothing, and you can publish again at any time."))
+                                        return;
+                                    const codes = hubList.games.map((g) => g.code);
+                                    setHubList({ loading: true, games: [] });
+                                    // one at a time: the relay is a single function and a
+                                    // burst of 30 parallel writes is how it timed out before
+                                    for (const c of codes) {
+                                        try {
+                                            await fetch(LIVE_ENDPOINT, {
+                                                method: "POST",
+                                                headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify({ hub: hubId, code: c, list: false, snap: { v: APP_VERSION, unlisted: true } }),
+                                            });
+                                        }
+                                        catch (_a) { }
+                                    }
+                                    setGames((list) => {
+                                        const next = list.map((r) => (codes.indexOf(r.liveCode) >= 0
+                                            ? Object.assign({}, r, { liveCode: null }) : r));
+                                        persistGames(next);
+                                        return next;
+                                    });
+                                    setHubList({ loading: false, games: [] });
+                                    alert(`Removed ${codes.length} card${codes.length === 1 ? "" : "s"} from the hub.`);
+                                } }, "Clear the whole hub"),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 4 }, onClick: () => setHubList(null) }, "Close")),
                     eventList().length > 0 && React.createElement("div", { className: "limitrow", style: { marginBottom: 10 } },
                         React.createElement("select", { className: "dg-sel", value: seasonEvent, onChange: (e) => setSeasonEvent(e.target.value), "aria-label": "Event to post" },
@@ -10491,7 +10553,7 @@ function DugoutScorecard() {
                             React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 10 }, onClick: () => setTeamForm(blankTeamForm(t)) }, t.roster.length ? "Edit the roster" : "Add players")),
                         teamTab === "share" && (() => {
                             const label = (t.seasons[t.seasons.length - 1] || {}).label || t.name;
-                            const url = `${location.origin}/hub.html?event=${encodeURIComponent(label)}`;
+                            const url = hubLink(label);
                             const on = t.pageOn !== false;
                             const mode = t.nameMode === "numbers" ? "numbers" : "names";
                             return React.createElement("div", { className: "tp-share" },
@@ -10925,7 +10987,7 @@ function DugoutScorecard() {
                                     React.createElement("button", { className: "rm", onClick: () => saveEvBrand("", null), "aria-label": "Remove event logo" }, "\u00D7"))
                                 : React.createElement("span", { className: "limithint" }, "optional")),
                         schedEvent.trim() && React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, margin: "0 0 8px", wordBreak: "break-all" } },
-                            "Parent link: ", React.createElement("b", null, `${location.origin}/hub.html?event=${encodeURIComponent(schedEvent.trim())}`)),
+                            "Parent link: ", React.createElement("b", null, hubLink(schedEvent.trim()))),
                         rows.length === 0 && React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, "No games yet \u2014 add the first below."),
                         rows.map((r) => React.createElement("div", { key: r.id, style: { border: "1px solid var(--line)", borderRadius: 12, padding: 10, marginBottom: 8, opacity: r.played ? .6 : 1 } },
                             React.createElement("div", { className: "limitrow", style: { gridTemplateColumns: "56px 1fr 40px 1fr" } },

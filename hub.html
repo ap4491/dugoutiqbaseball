@@ -130,6 +130,9 @@
     return { logo: c.logo || fallbackLogo || "", color: c.color || fallbackColor || "" };
   };
   const evName = (params.get("event") || params.get("ev") || params.get("e") || "").trim();
+  // Which scorer's hub this page shows. Without it you get the legacy shared
+  // index, so old links keep working.
+  const hubId = (params.get("h") || params.get("hub") || "").trim().toUpperCase();
   if (evName) $("title").textContent = evName;
 
   let lastUpdated = 0;
@@ -405,7 +408,7 @@
       const killer = setTimeout(() => { try { ctl && ctl.abort(); } catch(e){} }, 9000);
       let r;
       try {
-        r = await fetch("/.netlify/functions/game?list=1",
+        r = await fetch("/.netlify/functions/game?list=1" + (hubId ? "&h=" + encodeURIComponent(hubId) : ""),
           ctl ? { cache:"no-store", signal: ctl.signal } : { cache:"no-store" });
       } finally { clearTimeout(killer); }
       const d = await r.json();
