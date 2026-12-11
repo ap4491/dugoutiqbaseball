@@ -133,7 +133,14 @@
   // Which scorer's hub this page shows. Without it you get the legacy shared
   // index, so old links keep working.
   const hubId = (params.get("h") || params.get("hub") || "").trim().toUpperCase();
-  if (evName) $("title").textContent = evName;
+  // A club's season page: every game that club played, league and tournament
+  // alike. Event tagging only ever covered tournaments, so filtering a season
+  // page by event showed nothing at all.
+  const teamName = (params.get("team") || params.get("t") || "").trim();
+  const isTeam = (g) => !teamName || [g.away, g.home]
+    .some((n) => String(n || "").trim().toLowerCase() === teamName.toLowerCase());
+  if (teamName) $("title").textContent = teamName;
+  else if (evName) $("title").textContent = evName;
 
   let lastUpdated = 0;
 
@@ -249,8 +256,8 @@
     // ?event=NAME pins the hub to one tournament; matches the event the scorer
     // tagged the game with, not the team names
     let list = evName
-      ? games.filter((g) => String(g.ev || "").toLowerCase().includes(evName.toLowerCase()))
-      : games;
+      ? games.filter((g) => isTeam(g) && String(g.ev || "").toLowerCase().includes(evName.toLowerCase()))
+      : games.filter(isTeam);
     if (!list.length){
       $("content").innerHTML = '<div class="msg">No games are being shared right now.<br>' +
         'They appear here while a scorer has the live link switched on.' +
@@ -394,8 +401,8 @@
   function route(games){
     lastGames = games;
     const list = evName
-      ? games.filter((g) => String(g.ev || "").toLowerCase().includes(evName.toLowerCase()))
-      : games;
+      ? games.filter((g) => isTeam(g) && String(g.ev || "").toLowerCase().includes(evName.toLowerCase()))
+      : games.filter(isTeam);
     drawTabs();
     if (view === "stand") renderStandings(list);
     else if (view === "teams") renderTeams(list);
@@ -424,8 +431,8 @@
           if (dg) dg.innerHTML = 'Scores service problem: <b>' + esc(String(d.warn)) + '</b>';
         }
         const shown = evName
-          ? d.games.filter((g) => String(g.ev || "").toLowerCase().includes(evName.toLowerCase()))
-          : d.games;
+          ? d.games.filter((g) => isTeam(g) && String(g.ev || "").toLowerCase().includes(evName.toLowerCase()))
+          : d.games.filter(isTeam);
         const liveN = shown.filter((g) => !g.over).length;
         $("status").textContent = `${shown.length} game${shown.length===1?"":"s"}`
           + (liveN ? ` \u00b7 ${liveN} live` : "") + " \u00b7 updating";
@@ -439,7 +446,7 @@
           .replace(/\s+/g, " ")
           .trim();
         const t = document.getElementById("title");
-        if (t) t.textContent = brand.evtitle || (evName ? pretty(evName) : "Games");
+        if (t) t.textContent = teamName || brand.evtitle || (evName ? pretty(evName) : "Games");
         const el = document.getElementById("evlogo");
         if (el) {
           if (brand.evlogo) { el.src = brand.evlogo; el.hidden = false; }

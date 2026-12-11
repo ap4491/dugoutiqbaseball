@@ -898,7 +898,7 @@ const readHubId = () => { try {
     return v;
 }
 catch (_a) { return ""; } };
-const APP_VERSION = "280"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "281"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -5471,6 +5471,10 @@ function DugoutScorecard() {
     const [hubId, setHubId] = useState(readHubId);
     const hubLink = (ev) => `${location.origin}/hub.html?h=${encodeURIComponent(hubId)}`
         + (ev ? `&event=${encodeURIComponent(ev)}` : "");
+    // A club's season page is filtered by the club, not by an event tag —
+    // league games never carried one, so the event link showed an empty page.
+    const teamLink = (name) => `${location.origin}/hub.html?h=${encodeURIComponent(hubId)}`
+        + `&team=${encodeURIComponent((name || "").trim())}`;
     const rosterToText = (lineup) => (lineup || [])
         .map((p) => `${String(p.num || "").trim()} ${String(p.name || "").trim()}`.trim())
         .filter(Boolean).join("\n");
@@ -10553,7 +10557,7 @@ function DugoutScorecard() {
                             React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 10 }, onClick: () => setTeamForm(blankTeamForm(t)) }, t.roster.length ? "Edit the roster" : "Add players")),
                         teamTab === "share" && (() => {
                             const label = (t.seasons[t.seasons.length - 1] || {}).label || t.name;
-                            const url = hubLink(label);
+                            const url = teamLink(t.name);
                             const on = t.pageOn !== false;
                             const mode = t.nameMode === "numbers" ? "numbers" : "names";
                             return React.createElement("div", { className: "tp-share" },
