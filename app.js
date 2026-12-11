@@ -885,7 +885,7 @@ const fieldNote = (label, seq) => {
     catch (e) { }
 })();
 const SAVE_KEY = "dugoutiq-save-v1";
-const APP_VERSION = "277"; // shown in Settings; keep in step with the sw.js cache version
+const APP_VERSION = "278"; // shown in Settings; keep in step with the sw.js cache version
 // ---- Backup & restore ----
 const BACKUP_META_KEY = "dugoutiq-backup-meta-v1"; // {code, t} of the last cloud backup
 const collectBackup = () => {
@@ -9019,16 +9019,6 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost home-menu", onClick: () => setGamesOpen(true) },
                             React.createElement("span", null, "Saved games"),
                             React.createElement("b", null, games.length ? `${games.length} \u203a` : "\u203a")),
-                        React.createElement("button", { className: "dg ghost home-menu", onClick: () => {
-                                if (!seasonTeam) setSeasonTeam(seasonTeamList()[0] || "");
-                                setSeasonSort({ col: "ab", dir: -1 });
-                                setSeasonOpen(true);
-                            } },
-                            React.createElement("span", null, "Season stats"),
-                            React.createElement("b", null, "\u203a")),
-                        React.createElement("button", { className: "dg ghost home-menu", onClick: () => restoreFromHub() },
-                            React.createElement("span", null, "Restore games from the hub"),
-                            React.createElement("b", null, "\u203a")),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 26, fontSize: 12 }, onClick: () => { setHomeMode(false); try { localStorage.setItem("dugoutiq-home-v1", "0"); } catch (_a) { } } }, "Use the old setup screen")));
             })(),
             licensed && phase === "setup" && !homeMode && (React.createElement(React.Fragment, null,
