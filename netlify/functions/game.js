@@ -44,6 +44,9 @@ const publicEntry = (code, snap) => ({
   home: String(snap.home && snap.home.name || "Home").slice(0, 28),
   ac: (snap.away && snap.away.color) || "",
   hc: (snap.home && snap.home.color) || "",
+  // trim colours: optional second colour for clubs that have one
+  ac2: (snap.away && snap.away.color2) || "",
+  hc2: (snap.home && snap.home.color2) || "",
   // crests are NOT stored per game — they live once per team in the crest
   // store and are joined by name, so 100 games don't carry 200 copies
   sA: Number(snap.away && snap.away.runs || 0),
