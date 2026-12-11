@@ -16,7 +16,10 @@ const json = (statusCode, body) => ({
 });
 
 const PUBLIC_TTL = 6 * 60 * 60 * 1000;            // undated entries: 6h since last push
-const EVENT_TTL = 400 * 24 * 60 * 60 * 1000;      // dated entries: a full season+ after the game date
+// Dated entries drop off the hub 2 days after the game. An upcoming game has a
+// future date, so schedules posted weeks ahead are unaffected — only the result
+// ages out. Change this one number to change how long results stay up.
+const EVENT_TTL = 2 * 24 * 60 * 60 * 1000;        // dated entries: 2 days after the game date
 const FUTURE_CAP = 60 * 24 * 60 * 60 * 1000;      // ignore dates more than ~2 months out
 
 // When does an entry stop being listed?
