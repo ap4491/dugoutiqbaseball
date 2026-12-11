@@ -138,6 +138,12 @@ exports.handler = async (event) => {
       const snap = data.snap;
       if (!/^[A-Z0-9]{4,8}$/.test(code) || !snap || typeof snap !== "object")
         return json(400, { ok: false, message: "Bad code or snapshot" });
+      // Each install publishes into its own hub. The public index is keyed
+      // "<hub>/<code>" so one scorer's listing can never pick up another's.
+      // No hub means the legacy shared index, which still works untouched.
+      const hub = /^[A-Z0-9]{4,12}$/.test(String(data.hub || "").trim().toUpperCase())
+        ? String(data.hub).trim().toUpperCase() : "";
+      const pkey = hub ? hub + "/" + code : code;
       snap.updated = Date.now();
       await store.setJSON(code, snap);
       // Public index: opt-in only.
@@ -159,18 +165,22 @@ exports.handler = async (event) => {
             } catch (e) {}
           }
           const entry = publicEntry(code, snap);
+          if (hub) entry.hub = hub;
           // Don't let a push that omits the tournament details erase them —
           // keep whatever a previous push established for this same game.
           let prev = null;
-          try { prev = await pub.get(code, { type: "json" }); } catch (e) { prev = null; }
+          try { prev = await pub.get(pkey, { type: "json" }); } catch (e) { prev = null; }
           if (prev) {
             ["ev", "gdate", "gtime", "gfield", "gnum", "stage", "apool", "hpool", "evtitle", "evlogo", "al", "hl"]
               .forEach((k) => { if (!entry[k] && prev[k]) entry[k] = prev[k]; });
           }
-          await pub.setJSON(code, entry);
+          await pub.setJSON(pkey, entry);
         } catch (e) {}
       } else if (data.list === false) {
-        try { await pub.delete(code); } catch (e) {}
+        // remove it from this hub and, for games published before hubs existed,
+        // from the shared index too
+        try { await pub.delete(pkey); } catch (e) {}
+        if (hub) { try { await pub.delete(code); } catch (e) {} }
       }
       return json(200, { ok: true, code });
     }
@@ -186,11 +196,16 @@ exports.handler = async (event) => {
         // A failed listing used to return an empty array, which the hub showed
         // as "no games are being shared" — a broken store looking like a quiet
         // day. Say what happened instead.
-        try { listing = await pub.list(); }
+        const qhub = /^[A-Z0-9]{4,12}$/.test(String(q.h || "").trim().toUpperCase())
+          ? String(q.h).trim().toUpperCase() : "";
+        try { listing = qhub ? await pub.list({ prefix: qhub + "/" }) : await pub.list(); }
         catch (e) {
           return json(200, { ok: true, games: [], warn: "Listing failed: " + ((e && e.message) || e) });
         }
-        const keys = (listing && listing.blobs ? listing.blobs : []).map((b) => b.key);
+        let keys = (listing && listing.blobs ? listing.blobs : []).map((b) => b.key);
+        // Without a hub, show only the legacy shared entries — never somebody
+        // else's hub. A hub's own prefix is already applied by the list above.
+        if (!qhub) keys = keys.filter((k) => k.indexOf("/") < 0);
         const now = Date.now();
         const games = [];
         const MAX_ENTRIES = 300;
