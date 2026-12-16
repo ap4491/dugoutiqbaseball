@@ -1381,6 +1381,9 @@ const CONTACT = {
 };
 const SPRAY_ZONES=[[1,400,256],[2,400,329],[3,538,236],[4,480,167],[5,262,236],[6,320,167],[7,193,125],[8,400,71],[9,607,125]];
 const GD_PATHS={
+ next:'M9 5l7 7-7 7',
+ bars:'M4 20V10h3v10zm7 0V4h3v16zm7 0V7h3v13z',
+ cup:'M6 3h12v5c0 9-12 9-12 0zM6 5H2q0 6 6 6m10-6h4q0 6-6 6M12 15v5m-5 1h10',
  back:'M14 5l-7 7 7 7',
  spray:'M12 21 2 8Q12-2 22 8L12 21M12 21 9 8M12 21l4-9M8 8h2M15 12h2',
  calendar:'M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M7 3v4M17 3v4M3 10h18M8 15h2M14 15h2',
@@ -2668,12 +2671,23 @@ function DugoutScorecard() {
     // Start scoring a fixture: pre-fill the setup and adopt its code, so the
     // hub card becomes this live game instead of a second entry appearing.
     const scoreFixture = (row, opp) => {
-        setTeamName("away", row.away || "Visitors");
-        setTeamName("home", row.home || "Home");
+        if(game&&!game.over){alert("Finish the game in progress before scoring a scheduled game.");return}
+        const makeSide=sd=>{
+            const name=row[sd]||(sd==="home"?"Home":"Visitors");
+            const club=teams2.find(c=>lcName(c.name)===lcName(name));
+            const stored=rosters.find(c=>lcName(c.name)===lcName(name));
+            const setup=!game&&lcName(teams[sd].name)===lcName(name)?teams[sd]:null;
+            const order=club?.roster?.length?club.roster:stored?.lineup?.length?stored.lineup:setup?.lineup;
+            return {name,logo:club?.logo||stored?.logo||setup?.logo||"",color:club?.color||stored?.color||setup?.color||"",
+                coach:setup?.coach||"",lineup:order?.length?snapshot(order):freshLineup("Batter")};
+        };
+        setTeams({away:makeSide("away"),home:makeSide("home")});
+        setGame(null);setHistory([]);setPhase("setup");
+        setGameType(row.gtype||row.kind||"season");
         setGameDate(row.date || gameDate);
         setGameTime(row.time || "");
         setFieldName(row.field || "");
-        setEventName(row.event || schedEvent.trim() || eventName);
+        setEventName(row.event || "");
         setLiveCode(row.code);
         setStage(row.stage || "");
         setGameNum(String(row.gnum || ""));
@@ -5530,7 +5544,8 @@ function DugoutScorecard() {
         const kk = lcName(club.name);
         const opp = row ? (lcName(row.home) === kk ? row.away : row.home) : "";
         const cr = opp ? teamCrest(opp, true) : { color: "", logo: "" };
-        const saved = opp ? rosters.find((r) => lc(r.name) === lc(opp)) : null;
+        const oppTeam=opp&&teams2.find(c=>lcName(c.name)===lcName(opp)&&c.roster?.length);
+        const saved = oppTeam?{lineup:oppTeam.roster}:opp ? rosters.find((r) => lc(r.name) === lc(opp)) : null;
         setFxSheet({
             clubId: club.id,
             id: row ? row.id : null,
@@ -5610,9 +5625,9 @@ function DugoutScorecard() {
                 awayName: row.away, homeName: row.home,
                 awayRuns: Number(f.aRuns) || 0, homeRuns: Number(f.hRuns) || 0,
                 date: row.date, time: row.time, field: row.field,
-                gameType: row.kind, eventName: row.event, pitchers: [],
+                gameType: row.gtype || row.kind, eventName: row.event, pitchers: [],
             });
-            saveSchedule(next);
+            saveSchedule(next.map(r=>r.id===row.id?{...r,played:true}:r));
         }
         setFxSheet(null);
         return row;
@@ -5684,7 +5699,7 @@ function DugoutScorecard() {
         persistTeams(next);
         setTeamForm(null);
         setTeamPage(openId);
-        setTeamTab("schedule");
+        setTeamTab(f.id?teamTab:"schedule");
     };
     // One place to change a club, so every writer persists the same way.
     const patchTeam = (id, patch) => {
@@ -8048,7 +8063,7 @@ function DugoutScorecard() {
                         const own = mineNow.find((x) => lcName(x.name) === lcName(teams.away.name)
                             || lcName(x.name) === lcName(teams.home.name));
                         setTeamPage(own ? own.id : null);
-                        if (own) setTeamTab("schedule");
+                        setTeamTab("schedule");window.scrollTo(0,0);
     };
     const fanPanel = useRef(null), fanFrame = useRef(null);
     const showFans = () => {
@@ -8230,6 +8245,187 @@ function DugoutScorecard() {
                 h("div",{className:"gs-sidebar"},info,starters,rules,
                     games.length>0&&btn("Season stats",()=>{if(!seasonTeam)setSeasonTeam(seasonTeamList()[0]||"");setSeasonSort({col:"ab",dir:-1});setSeasonOpen(true)},"gs-tool","chart"))),
             setupMsg&&h("div",{role:"status",className:"gs-status"},setupMsg));
+    };
+
+    // The team hub is a normal app screen. It shares the scorer's navigation,
+    // saved clubs and schedule rather than holding a second copy of a game.
+    const [hubYear,changeHubYear]=useState("all");
+    const [clubGameFilter,changeHubList]=useState("all");
+    const [hubMessage,setHubMessage]=useState("");
+    const inHub=licensed&&phase==="setup"&&homeMode;
+    useEffect(()=>{
+        if(inHub) window.scrollTo(0,0);
+        changeHubYear("all");changeHubList("all");setHubMessage("");
+    },[inHub,teamPage]);
+    useEffect(()=>{if(!hubMessage)return;const timer=setTimeout(()=>setHubMessage(""),4000);return ()=>clearTimeout(timer)},[hubMessage]);
+    const gdTeamHub=()=>{
+        const h=gdEl,b=gdBtn,ic=gdIcon;
+        const clubs=teams2.filter(c=>c.isMine);
+        const t=clubs.find(c=>c.id===teamPage)||clubs[0];
+        const group=(cls,...kids)=>h("div",{className:"th-"+cls},...kids);
+        const heading=(icon,title,action)=>group("heading",ic(icon,20),h("h2",null,title),action);
+        const note=txt=>h("p",{className:"th-note"},txt);
+        const newClub=()=>setTeamForm(blankTeamForm(null));
+        const edit=()=>setTeamForm(blankTeamForm(t));
+        const openGame=()=>{setPhase("game");window.scrollTo(0,0)};
+        const crest=(c,cls="")=>c.logo?h("img",{className:"th-crest "+cls,src:c.logo,alt:""}):
+            h("span",{className:"th-crest th-letter "+cls,style:{background:c.color||"#244674",borderColor:c.color2||"#ffffff55"}},autoAbbr(c.name||"TBD").slice(0,2).toUpperCase());
+        const metric=(key,val)=>group("metric",h("b",null,val),h("span",null,key));
+        const total=sd=>(game.linescore||[]).reduce((n,r)=>n+(r[sd]||0),0);
+        const live=game&&h("section",{className:"th-card th-live"},
+            group("livehead",h("strong",{className:game.over?"":"th-pulse"},game.over?"Final":"In progress"),!game.over&&h("b",null,(game.half==="bottom"?"Bottom ":"Top ")+game.inning)),
+            group("match",...["away","home"].map(sd=>group("club",crest(teams[sd]),h("strong",null,teams[sd].name),h("b",null,total(sd))))),
+            b(game.over?"View final":"Resume scoring",openGame,"u-primary","bat"));
+        const allEvents=new Map();
+        const addEvent=(name,r,finished)=>{
+            name=String(name||"").trim();if(!name)return;
+            const key=lc(name);
+            if(!allEvents.has(key))allEvents.set(key,{name,teams:new Set(),count:0,kind:r.kind||recType(r)});
+            const e=allEvents.get(key);
+            for(const sd of ["away","home"]){
+                const n=lcName(finished?r[sd]?.name:r[sd]);if(n)e.teams.add(n);
+            }
+            if(finished||!r.played)e.count++;
+        };
+        schedule.forEach(r=>addEvent(r.event,r,false));games.forEach(r=>addEvent(recEvent(r),r,true));
+        const events=h("section",{className:"th-card th-events"},heading("cup","Events"),
+            allEvents.size?Array.from(allEvents.values(),e=>h("button",{key:e.name,className:"u-btn th-event",onClick:()=>{
+                setSchedRename(false);setSchedEvent(e.name);setSchedMode(e.kind==="season"?"season":"tournament");setSchedOpen(true)
+            }},h("span",null,h("b",null,e.name),h("small",null,e.teams.size+" teams · "+e.count+(e.count===1?" game":" games"))),ic("next",17))):
+            note("Create a tournament to track its schedule, scores and standings."),
+            b("Add tournament",()=>{setSchedRename(true);setSchedEvent("");setSchedMode("tournament");setSchedOpen(true)},"u-link","plus"));
+        const links=h("section",{className:"th-card th-links"},
+            b("Saved games ("+games.length+")",()=>setGamesOpen(true),"u-link","book"),
+            b("Game setup",()=>{if(game){setConfirmNew(true);return}setHomeMode(false);try{localStorage.setItem("dugoutiq-home-v1","0")}catch{}},"u-link","diamond"));
+        const title=group("title",h("h1",null,"Team hub"),group("tools",
+            clubs.length>1&&h("label",{className:"th-switch"},ic("swap",17),"Switch team",h("select",{"aria-label":"Switch team",value:t.id,onChange:e=>{
+                const club=clubs.find(c=>String(c.id)===e.target.value);
+                if(club){setTeamPage(club.id);setTeamTab("schedule")}
+            }},clubs.map(c=>h("option",{key:c.id,value:c.id},c.name)))),
+            b("Add team",newClub,"th-outline","plus")));
+        if(!t)return h("main",{className:"th"},title,
+            group("empty",ic("team",32),h("h2",null,"Set up your first team"),h("p",null,"Add a team to keep its roster, schedule and results together."),b("Add your team",newClub,"u-primary","plus")),
+            group("start",live,events,links));
+        const key=lcName(t.name);
+        const belongs=(away,home)=>lcName(away||"")===key||lcName(home||"")===key;
+        const played=games.filter(g=>belongs(g.away?.name,g.home?.name)).sort((a,b)=>String(b.date||"").localeCompare(a.date||"")||(b.savedAt||0)-(a.savedAt||0));
+        const pending=schedule.filter(r=>!r.played&&belongs(r.away,r.home)).sort((a,b)=>((a.date||"9999")+(a.time||"")).localeCompare((b.date||"9999")+(b.time||"")));
+        const years=[...new Set([...played,...pending].map(r=>recYear(r)).filter(Boolean))].sort().reverse();
+        const year=years.includes(hubYear)?hubYear:"all";
+        const matches=r=>year==="all"||recYear(r)===year;
+        const results=played.filter(matches), fixtures=pending.filter(matches);
+        const season=t.seasons[t.seasons.length-1]?.label||"Season";
+        const summary=r=>{
+            const home=lcName(r.home?.name)===key;
+            const scored=Number(home?r.homeRuns:r.awayRuns)||0,allowed=Number(home?r.awayRuns:r.homeRuns)||0;
+            return {home,scored,allowed,status:scored===allowed?"T":scored>allowed?"W":"L"};
+        };
+        const lines=results.map(summary), wins=lines.filter(r=>r.status==="W").length,losses=lines.filter(r=>r.status==="L").length;
+        const ties=lines.length-wins-losses,rf=lines.reduce((n,r)=>n+r.scored,0),ra=lines.reduce((n,r)=>n+r.allowed,0);
+        const record=[wins,losses,...(ties?[ties]:[])].join("–");
+        const banner=group("banner",group("brand",crest(t,"th-big"),group("identity",
+            h("small",null,years.length>1?(year==="all"?"All years":year+" Season"):season),h("h2",null,t.name),b("Edit team",edit,"th-edit","edit"))),
+            group("metrics",metric(ties?"W–L–T":"W–L",record),metric("Runs for",rf),metric("Against",ra),metric("Run diff",(rf-ra>0?"+":"")+(rf-ra))));
+        const dateLabel=d=>{
+            const date=d?new Date(d+"T12:00:00"):null;
+            return date&&!isNaN(date)?group("date",h("small",null,date.toLocaleDateString("en",{month:"short"})),h("b",null,date.getDate())):group("date",h("b",null,"TBD"));
+        };
+        const timeLabel=s=>{
+            const [hour,minute]=String(s||"").split(":");
+            return minute?(Number(hour)%12||12)+":"+minute+" "+(Number(hour)<12?"AM":"PM"):"Time TBD";
+        };
+        const gameRow=(r,final)=>{
+            const result=final?summary(r):null;
+            const home=final?result.home:lcName(r.home)===key;
+            const side=home?"away":"home";
+            const opp=(final?r[side]?.name:r[side])||"TBD";
+            const info=teamCrest(opp,true);
+            const where=final?r.fieldName:r.field, event=final?recEvent(r):r.event;
+            const when=r.date?new Date(r.date+"T12:00:00").toLocaleDateString("en",{weekday:"short"}):"";
+            const show=()=>{
+                if(!final){openFxSheet(t,r);return}
+                if(r.resultOnly){setArchiveView(r);return}
+                if(game&&!game.over&&r.snapshot?.game){setArchiveView({...r,reviewOnly:true,relayLog:(r.snapshot.game.log||[]).map(e=>e.type==="pa"?{i:e.i,h:e.h,p:1,b:e.batter,q:(e.seq||[]).join(" "),r:e.result}:e)});return}
+                reopenGame(r);
+            };
+            return h("button",{type:"button",className:"u-btn th-game",key:(final?"g":"s")+r.id,onClick:show},
+                dateLabel(r.date),crest({...info,name:opp}),
+                group("opponent",h("b",null,(home?"vs ":"at ")+opp),
+                    h("small",null,[when,year==="all"&&years.length>1&&recYear(r),where,event].filter(Boolean).join(" · "))),
+                result?group("result",h("i",{className:"th-"+result.status},result.status),h("b",null,result.scored+"–"+result.allowed)):
+                    group("time",h("b",null,timeLabel(r.time)),h("small",null,home?"Home":"Away")),ic("next",16));
+        };
+        const chooseTab=tab=>{setTeamTab(tab);changeHubList("all")};
+        const tabs=h("nav",{className:"th-tabs","aria-label":"Team sections"},
+            [["schedule","Schedule","calendar"],["roster","Roster","team"],["stats","Stats","bars"],["share","Share","fan"]].map(([tab,name,ico])=>
+                h("button",{type:"button",className:"u-btn",key:tab,"aria-pressed":tab===teamTab,onClick:()=>chooseTab(tab)},ic(ico,17),name)));
+        const schedulePane=()=>{
+            const weekly=()=>{setSchedMode("season");setSchedOpen(true);setBulkAdd({opp:"",us:t.name,day:"2",time:"18:30",field:"",start:gameDate,count:"10",every:"1",homeFirst:true})};
+            return group("pane",group("row",h("h2",null,"Schedule"),b("Add game",()=>openFxSheet(t,null),"u-primary","plus")),
+                group("filters",h("select",{className:"dg-sel",value:clubGameFilter,"aria-label":"Filter games",onChange:e=>changeHubList(e.target.value)},
+                    h("option",{value:"all"},"All games"),h("option",{value:"next"},"Upcoming"),h("option",{value:"past"},"Results")),
+                    b("Add weekly games",weekly,"u-link","calendar")),
+                clubGameFilter!=="past"&&group("section",h("h3",null,"Upcoming"),fixtures.length?fixtures.map(r=>gameRow(r,false)):note("No games scheduled. Add a game to get started.")),
+                clubGameFilter!=="next"&&group("section",h("h3",null,"Results"),results.length?results.map(r=>gameRow(r,true)):note("Final scores will appear here.")));
+        };
+        const rosterPane=()=>group("pane",group("row",h("h2",null,"Roster ("+t.roster.length+")"),b(t.roster.length?"Edit roster":"Add players",edit,"u-primary",t.roster.length?"edit":"plus")),
+            t.roster.length?h("div",{className:"th-roster"},t.roster.map((pl,i)=>h("div",{key:i,className:"th-player"},
+                h("span",null,pl.num!==""&&pl.num!=null?"#"+pl.num:"–"),h("b",null,pl.name),h("small",null,pl.pos||"–")))):
+                note("Add player names, jersey numbers and field positions."));
+        const statsPane=()=>{
+            const seasonStats=computeSeason(t.name,"all","all",year);
+            const fullStats=()=>{setSeasonYear(year);setSeasonEvent("all");setSeasonType("all");setSeasonTab("bat");setSeasonSort({col:"ab",dir:-1});setSeasonTeam(t.name);setSeasonOpen(true)};
+            const avg=val=>lines.length?(val/lines.length).toFixed(1):"–";
+            const leaders=(key,lbl)=>{
+                const top=seasonStats.bat.slice().sort((a,b)=>b[key]-a[key])[0];
+                return top&&group("leader",h("span",null,lbl),h("b",null,numLabel(top.name,top.num)),h("strong",null,top[key]));
+            };
+            return group("pane",group("row",h("h2",null,"Team stats"),b("Season stats",fullStats,"u-primary","bars",!seasonStats.gp)),
+                group("numbers",metric("Played",lines.length),metric("Wins",wins),metric("Losses",losses),metric("Ties",ties)),
+                group("section",h("h3",null,"Runs per game"),group("rates",metric("Scored",avg(rf)),metric("Allowed",avg(ra)))),
+                group("section",h("h3",null,"Batting leaders"),seasonStats.bat.length?group("leaders",leaders("h","Hits"),leaders("rbi","RBI"),leaders("r","Runs")):
+                    note("Score a full game to see player stats. Finals entered by hand count toward the team record.")));
+        };
+        const sharePane=()=>{
+            const url=teamLink(t.name),on=t.pageOn!==false,privateNames=t.nameMode==="numbers";
+            const share=async()=>{
+                try{
+                    if(navigator.share)await navigator.share({title:t.name+" · "+season,url});
+                    else {await navigator.clipboard.writeText(url);setHubMessage("Season link copied")}
+                }catch(err){if(err.name!=="AbortError")setHubMessage("Select the season link to copy it.")}
+            };
+            const publish=()=>{
+                played.forEach(g=>publishSavedGameSmart(g,()=>{}));pending.forEach(r=>publishFixture(r,false));
+                setHubMessage("Sending "+played.length+" results and "+pending.length+" scheduled games.");
+            };
+            return group("pane",group("row",h("h2",null,"Season page"),h("b",{className:"th-state"},on?"On":"Off")),
+                note("Anyone with the link can follow the schedule, results and stats. Live games appear here when you share them."),
+                group("privacy",h("h3",null,"Player names"),group("choices",
+                    h("button",{className:"u-btn","aria-pressed":!privateNames,onClick:()=>patchTeam(t.id,{nameMode:"names"})},"Show names"),
+                    h("button",{className:"u-btn","aria-pressed":privateNames,onClick:()=>patchTeam(t.id,{nameMode:"numbers"})},"Numbers only"))),
+                h("input",{className:"dg-in","aria-label":"Season page link",type:"text",readOnly:true,value:url,onFocus:e=>e.target.select()}),
+                group("share",b("Share link",share,"u-primary","fan",!on),b("Send update now",publish,"th-outline","upload",!on)),
+                b(on?"Turn off season page":"Turn on season page",()=>{
+                    if(on&&!window.confirm("Turn off this season page? People with the link will lose access."))return;
+                    patchTeam(t.id,{pageOn:!on});
+                },"u-link"));
+        };
+        const options=group("row",heading("bars","Record"),years.length>1?
+            h("select",{className:"dg-sel","aria-label":"Filter team by year",value:year,onChange:e=>changeHubYear(e.target.value)},
+                h("option",{value:"all"},"All years"),years.map(y=>h("option",{key:y,value:y},y))):h("small",null,years[0]||""));
+        const newSeason=()=>{
+            const label=window.prompt("New season name",(new Date().getFullYear()+1)+" Season");
+            if(!label?.trim())return;
+            patchTeam(t.id,{seasons:t.seasons.concat([{id:"s"+Date.now(),label:label.trim()}])});
+        };
+        const form=h("section",{className:"th-card th-form"},options,
+            results.length?group("row",h("span",null,results.length===1?"Last game":"Last "+Math.min(5,results.length)+" games"),group("streak",...lines.slice(0,5).reverse().map(r=>h("i",{className:"th-"+r.status},r.status)))):note("No results yet."),
+            group("row",h("span",null,"Players"),h("b",null,t.roster.length)),
+            b("New season",newSeason,"u-link","plus"));
+        return h("main",{className:"th"},title,banner,
+            group("grid",live,h("section",{className:"th-card th-content"},tabs,
+                teamTab==="roster"?rosterPane():teamTab==="stats"?statsPane():teamTab==="share"?sharePane():schedulePane()),
+                group("side",form,events,links)),hubMessage&&h("div",{className:"gs-status",role:"status"},hubMessage));
     };
 
     const gdHeader=()=>{
@@ -8603,7 +8799,7 @@ function DugoutScorecard() {
 
 
     /* ---------------- render ---------------- */
-    return (React.createElement("div", { className: "dg-root gd-root" + (gdNight ? " is-dark" : "") + (phase==="game" ? " scoring" : inSetup?" pregame":""), style: { "--accent": themeColor } },
+    return (React.createElement("div", { className: "dg-root gd-root" + (gdNight ? " is-dark" : "") + (phase==="game" ? " scoring" : inSetup?" pregame":inHub?" clubhouse":""), style: { "--accent": themeColor } },
         React.createElement("style", null, `
 
 
@@ -9505,135 +9701,7 @@ function DugoutScorecard() {
                 licenseErr && React.createElement("div", { className: "license-err" }, licenseErr),
                 React.createElement("button", { className: "dg hit", style: { width: "100%", fontSize: 17, padding: "12px 0", marginTop: 10 }, onClick: activate, disabled: licenseBusy || !licenseKey.trim() }, licenseBusy ? "Verifying…" : "Activate"),
                 React.createElement("p", { className: "license-foot" }, "Your license key is in your purchase receipt \u2014 activate once, works offline forever"))),
-            licensed && phase === "setup" && homeMode && (() => {
-                const mine = teams2.filter((t) => t.isMine);
-                const nextFor = (t) => {
-                    const k = lcName(t.name);
-                    return schedule.filter((r) => !r.played
-                        && (lcName(r.away) === k || lcName(r.home) === k))
-                        .sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")))[0] || null;
-                };
-                const recOf = (t) => {
-                    const k = lcName(t.name);
-                    let w = 0, l = 0;
-                    games.forEach((g) => {
-                        const home = lcName(g.home && g.home.name) === k;
-                        const away = lcName(g.away && g.away.name) === k;
-                        if (!home && !away)
-                            return;
-                        const us = home ? g.homeRuns : g.awayRuns;
-                        const them = home ? g.awayRuns : g.homeRuns;
-                        if (us > them) w += 1; else if (them > us) l += 1;
-                    });
-                    return `${w}-${l}`;
-                };
-                const fmtWhen = (r) => {
-                    if (!r) return "";
-                    const d = r.date ? new Date(r.date + "T12:00:00") : null;
-                    const day = d ? d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "";
-                    const t12 = (() => { const p = String(r.time || "").split(":");
-                        if (p.length < 2) return "";
-                        let hh = parseInt(p[0], 10); const ap = hh >= 12 ? "PM" : "AM";
-                        hh = hh % 12 || 12; return ` ${hh}:${p[1]} ${ap}`; })();
-                    const k = lcName(r.away), opp = lcName(r.home) === k ? r.away : r.home;
-                    return `${day}${t12}`;
-                };
-                // Events on the home screen come from both the schedule and the
-                // saved games, so a tournament shows up the moment it is planned.
-                const evNames = (() => {
-                    const seen = [];
-                    const push = (e) => { const x = String(e || "").trim();
-                        if (x && !seen.some((y) => lc(y) === lc(x))) seen.push(x); };
-                    schedule.forEach((r) => push(r.event));
-                    games.forEach((r) => push(recEvent(r)));
-                    return seen;
-                })();
-                const evSummary = (name) => {
-                    const k = lc(name);
-                    const gl = games.filter((r) => lc(recEvent(r)) === k);
-                    const sl = schedule.filter((r) => lc(r.event || "") === k);
-                    const who = [];
-                    const add = (n) => { const x = lcName(n || ""); if (x && who.indexOf(x) < 0) who.push(x); };
-                    gl.forEach((r) => { add(r.away && r.away.name); add(r.home && r.home.name); });
-                    sl.forEach((r) => { add(r.away); add(r.home); });
-                    const kind = (sl.find((r) => r.kind) || {}).kind
-                        || (gl.length ? recType(gl[0]) : "tournament");
-                    return { teams: who.length, played: gl.length, total: Math.max(sl.length, gl.length), kind };
-                };
-                const recent = games.slice().sort((x, y) => {
-                    const d = (r) => (r.date || (r.snapshot && r.snapshot.game && r.snapshot.game.date) || "");
-                    const dx = d(x), dy = d(y);
-                    if (dx !== dy) return dx < dy ? 1 : -1;
-                    return (y.savedAt || y.id || 0) - (x.savedAt || x.id || 0);
-                }).slice(0, 3);
-                return React.createElement(React.Fragment, null,
-                    React.createElement("div", { className: "home-wrap" },gdEl("h1",{className:"u-pageTitle"},"Team hub"),
-                        // A game left open stays open — leaving the scoring screen
-                        // must never be the thing that loses it.
-                        game && React.createElement("div", { className: "resume-card" },
-                            React.createElement("b", null, game.over ? "Game finished" : "Game in progress"),
-                            React.createElement("span", null,
-                                `${teams.away.name} ${(game.linescore || []).reduce((n, r) => n + (r.away || 0), 0)}`
-                                + ` \u2013 ${(game.linescore || []).reduce((n, r) => n + (r.home || 0), 0)} ${teams.home.name}`
-                                + ` \u00b7 ${game.half === "bottom" ? "Bot" : "Top"} ${game.inning || 1}`),
-                            React.createElement("button", { className: "dg gold", style: { width: "100%" }, onClick: () => setPhase("game") },
-                                game.over ? "Open the final" : "Resume scoring")),
-                        mine.length === 0 && React.createElement("div", { className: "home-hero" },
-                            React.createElement("h2", null, "Scoring the same team all season?"),
-                            React.createElement("p", null, "Save the team once. Its roster, crest, schedule and season stats carry through the year, and parents can follow along."),
-                            React.createElement("button", { className: "dg gold home-cta", onClick: () => setTeamForm(blankTeamForm(null)) }, "Add your team")),
-                        mine.map((t) => {
-                            const nx = nextFor(t);
-                            const k = lcName(t.name);
-                            const opp = nx ? (lcName(nx.home) === k ? nx.away : nx.home) : "";
-                            const atHome = nx ? lcName(nx.home) === k : false;
-                            return React.createElement("div", { className: "tm-card", key: t.id },
-                                React.createElement("button", { className: "tm-top", onClick: () => { setTeamPage(t.id); setTeamTab("schedule"); } },
-                                    t.logo
-                                        ? React.createElement("img", { className: "tm-logo", src: t.logo, alt: "" })
-                                        : React.createElement("span", { className: "tm-logo blank", style: t.color
-                                            ? { background: t.color2 ? `linear-gradient(135deg, ${t.color} 0 50%, ${t.color2} 50% 100%)` : t.color }
-                                            : null }),
-                                    React.createElement("div", { className: "tm-id" },
-                                        React.createElement("b", null, t.name))),
-                                React.createElement("div", { className: "tm-sub" },
-                                    `${(t.seasons[t.seasons.length - 1] || {}).label || "Season"}, ${recOf(t)}, ${t.roster.length} players`),
-                                React.createElement("div", { className: "tm-next" },
-                                    nx ? `Next: ${fmtWhen(nx)}, ${atHome ? "vs" : "at"} ${opp || "TBD"}` : "No games scheduled"),
-                                nx
-                                    ? React.createElement("button", { className: "dg gold tm-go", onClick: () => scoreFixture(nx) }, "Score this game")
-                                    // a club you just added has nothing to score yet — send them
-                                    // to the schedule rather than leaving a dead card
-                                    : React.createElement("button", { className: "dg ghost tm-go", onClick: () => { setTeamPage(t.id); setTeamTab("schedule"); } }, "Add games to the schedule"));
-                        }),
-                        mine.length > 0 && React.createElement("button", { className: "dg ghost home-alt", style: { marginBottom: 10 }, onClick: () => setTeamForm(blankTeamForm(null)) }, "+ Add another team"),
-                        React.createElement("button", { className: "dg ghost home-alt", onClick: () => setHomeMode(false) }, "Score a one-off game"),
-
-                        React.createElement("h3", { className: "home-sec" }, "Events"),
-                        evNames.length === 0
-                            ? React.createElement("p", { className: "home-note" }, "Tournaments you set up show up here, with their schedule and standings. A season lives on the club itself.")
-                            : evNames.map((n) => {
-                                const s = evSummary(n);
-                                const bits = [
-                                    `${s.teams} team${s.teams === 1 ? "" : "s"}`,
-                                    `${s.total} game${s.total === 1 ? "" : "s"}`,
-                                    s.played ? `${s.played} scored` : "none scored yet",
-                                ];
-                                return React.createElement("button", { className: "ev-card", key: n, onClick: () => {
-                                        setSchedEvent(n); setSchedMode(s.kind === "season" ? "season" : "tournament"); setSchedOpen(true);
-                                    } },
-                                    React.createElement("b", null, n),
-                                    React.createElement("span", null, bits.join(", ")));
-                            }),
-                        React.createElement("button", { className: "dg ghost home-alt", style: { marginTop: 8 },
-                            onClick: () => { setSchedMode("tournament"); setSchedOpen(true); } }, "Add a tournament"),
-
-                        React.createElement("h3", { className: "home-sec" }, "More"),
-                        React.createElement("button", { className: "dg ghost home-menu", onClick: () => setGamesOpen(true) },
-                            React.createElement("span", null, "Saved games"),
-                            React.createElement("b", null, games.length ? `${games.length} \u203a` : "\u203a")),
-                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 26, fontSize: 12 }, onClick: () => { setHomeMode(false); try { localStorage.setItem("dugoutiq-home-v1", "0"); } catch (_a) { } } }, "Open game setup")));
-            })(),
+            inHub && gdTeamHub(),
             inSetup && gdSetup(),
             licensed && phase === "game" && game && gdScorer(),
             pbpOpen && game && (React.createElement("div", { className: "modal-back", onClick: () => { setPbpOpen(false); setPbpEdit(null); } },
@@ -10459,16 +10527,16 @@ function DugoutScorecard() {
                             React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setFxSheet(null) }, "\u2039 Back"),
                             React.createElement("b", null, `${f.atHome ? "vs" : "at"} ${f.opp || "TBD"}`)),
                         React.createElement("button", { className: "dg gold", style: { width: "100%", fontSize: 17, padding: "15px 0", marginBottom: 16 },
-                            onClick: () => { const row = saveFxSheet(true);
+                            disabled:!!game&&!game.over,onClick: () => { const row = saveFxSheet(true);
                                 if (row) scoreFixture(row, {
                                     side: f.atHome ? "away" : "home",
                                     lineup: (f.lineup || []).filter((pl) => (pl.name || "").trim())
                                         .map((pl) => ({ name: pl.name.trim(), num: String(pl.num || "").trim(), pos: pl.pos || "" })),
                                     logo: f.logo || "", color: f.color || "",
-                                }); } }, "Score this game"),
+                                }); } }, game&&!game.over?"Finish the current game to start this one":"Score this game"),
 
                         React.createElement("label", { className: "fx-lab" }, "Opponent",
-                            React.createElement("input", { className: "dg-in fx-in", value: f.opp, placeholder: "Club name",
+                            React.createElement("input", { className: "dg-in fx-in", value: f.opp, placeholder: "Team name",
                                 onChange: (e) => set({ opp: e.target.value }),
                                 // typing a club we've played before fills in their crest and
                                 // last known card, so you only key it once a season
@@ -10569,10 +10637,10 @@ function DugoutScorecard() {
                     React.createElement("div", { className: "tp-body" },
                         React.createElement("div", { className: "tp-head" },
                             React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamForm(null) }, "\u2039 Back"),
-                            React.createElement("b", null, f.id ? "Edit club" : "New club")),
+                            React.createElement("b", null, f.id ? "Edit team" : "Add team")),
                         React.createElement("div", { className: "tp-edit" },
-                            React.createElement("label", null, "Club name",
-                                React.createElement("input", { className: "dg-in", value: f.name, placeholder: "Club name",
+                            React.createElement("label", null, "Team name",
+                                React.createElement("input", { className: "dg-in", value: f.name, placeholder: "Team name",
                                     onChange: (e) => set({ name: e.target.value }), autoFocus: !f.id })),
                             React.createElement("label", null, "Season",
                                 React.createElement("input", { className: "dg-in", value: f.season, placeholder: "2027 Season",
@@ -10598,18 +10666,18 @@ function DugoutScorecard() {
                         React.createElement("h3", { className: "tf-h" }, "Roster"),
                         React.createElement("p", { className: "tf-note" }, "Numbers and positions are optional \u2014 a name is enough to start. You can change all of this later."),
                         f.roster.map((p, i) => React.createElement("div", { className: "tf-row", key: i },
-                            React.createElement("input", { className: "dg-in tf-num", value: p.num, placeholder: "#", inputMode: "numeric",
+                            React.createElement("input", { className: "dg-in tf-num", "aria-label":"Player "+(i+1)+" number", value: p.num, placeholder: "#", inputMode: "numeric",
                                 onChange: (e) => setRow(i, { num: e.target.value }) }),
-                            React.createElement("input", { className: "dg-in tf-name", value: p.name, placeholder: `Player ${i + 1}`,
+                            React.createElement("input", { className: "dg-in tf-name", "aria-label":"Player "+(i+1)+" name", value: p.name, placeholder: `Player ${i + 1}`,
                                 onChange: (e) => setRow(i, { name: e.target.value }) }),
-                            React.createElement("select", { className: "dg-sel tf-pos", value: p.pos,
+                            React.createElement("select", { className: "dg-sel tf-pos", "aria-label":"Player "+(i+1)+" position", value: p.pos,
                                 onChange: (e) => setRow(i, { pos: e.target.value }) },
                                 POSITIONS.map((v) => React.createElement("option", { key: v, value: v }, v || "POS"))),
-                            React.createElement("button", { className: "dg ghost tf-x", onClick: () => set({ roster: f.roster.filter((_, j) => j !== i) }) }, "\u00d7"))),
+                            React.createElement("button", { className: "dg ghost tf-x", "aria-label":"Remove player "+(i+1), onClick: () => set({ roster: f.roster.filter((_, j) => j !== i) }) }, "\u00d7"))),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 6, borderStyle: "dashed" },
                             onClick: () => set({ roster: f.roster.concat([{ num: "", name: "", pos: "" }]) }) }, "+ Add a player"),
                         React.createElement("button", { className: "dg gold", style: { width: "100%", marginTop: 16, fontSize: 17, padding: "14px 0" },
-                            onClick: saveTeamForm }, f.id ? "Save club" : "Save club and open it"),
+                            onClick: saveTeamForm }, "Save team"),
                         // Deleting a club removes the club only. Its saved games and
                         // the schedule stay exactly where they are.
                         f.id && React.createElement("button", { className: "dg danger-btn", style: { width: "100%", marginTop: 12 },
@@ -10627,170 +10695,6 @@ function DugoutScorecard() {
             // The club page and these sheets are both position:fixed at the same
             // z-index, so whichever renders last wins. The club page is last, and
             // it was painting straight over the sheet opened from it.
-            teamPage && !fxSheet && !teamForm && (() => {
-                const t = teams2.find((x) => x.id === teamPage);
-                if (!t)
-                    return null;
-                const k = lcName(t.name);
-                const mineGame = (g) => lcName(g.away && g.away.name) === k || lcName(g.home && g.home.name) === k;
-                const played = games.filter(mineGame)
-                    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-                const fixtures = schedule.filter((r) => !r.played && (lcName(r.away) === k || lcName(r.home) === k))
-                    .sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
-                let w = 0, l = 0, rf = 0, ra = 0;
-                played.forEach((g) => {
-                    const home = lcName(g.home && g.home.name) === k;
-                    const us = home ? g.homeRuns : g.awayRuns, them = home ? g.awayRuns : g.homeRuns;
-                    rf += us; ra += them;
-                    if (us > them) w += 1; else if (them > us) l += 1;
-                });
-                const when = (r) => {
-                    const d = r.date ? new Date(r.date + "T12:00:00") : null;
-                    return d ? d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "";
-                };
-                const oppOf = (r) => (lcName(r.home) === k ? r.away : r.home);
-                const line = (g) => {
-                    const home = lcName(g.home && g.home.name) === k;
-                    const us = home ? g.homeRuns : g.awayRuns, them = home ? g.awayRuns : g.homeRuns;
-                    const opp = home ? g.away.name : g.home.name;
-                    const res = us > them ? "W" : us < them ? "L" : "T";
-                    return { opp, res, score: `${us}\u2013${them}`, home };
-                };
-                return (React.createElement("div", { className: "tp-screen" },
-                    React.createElement("div", { className: "tp-body" },
-                        React.createElement("div", { className: "tp-head" },
-                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamPage(null) }, "\u2039 Home"),
-                            React.createElement("b", null, t.name),
-                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamForm(blankTeamForm(t)) }, "Edit")),
-                        React.createElement("div", { className: "tp-season" },
-                            React.createElement("b", null, (t.seasons[t.seasons.length - 1] || {}).label || "Season"),
-                            React.createElement("button", { className: "dg ghost", style: { padding: "6px 12px", fontSize: 12 }, onClick: () => {
-                                    const yr = new Date().getFullYear() + 1;
-                                    const lbl = prompt("New season name", yr + " Season");
-                                    if (!lbl)
-                                        return;
-                                    const next = teams2.map((x) => (x.id === t.id
-                                        ? Object.assign({}, x, { seasons: x.seasons.concat([{ id: "s" + Date.now(), label: lbl.trim() }]) })
-                                        : x));
-                                    setTeams2(next);
-                                    persistTeams(next);
-                                } }, "New season")),
-                        React.createElement("div", { className: "tp-rec" },
-                            `Record ${w}\u2013${l} \u00b7 ${rf} for, ${ra} against \u00b7 ${rf - ra > 0 ? "+" : ""}${rf - ra}`),
-
-                        teamTab === "schedule" && (() => {
-                            const crest = (n) => teamCrest(n, true);
-                            // The whole row opens the game sheet — tapping a card and
-                            // having nothing happen is the obvious thing to try first.
-                            const gcard = (key, dateStr, timeStr, opp, atHome, venue, right, onGo) =>
-                                React.createElement(onGo ? "button" : "div", { className: "gcard", key, onClick: onGo || undefined },
-                                    React.createElement("span", { className: "gc-when" }, dateStr,
-                                        timeStr ? React.createElement("i", null, timeStr) : null),
-                                    (() => { const c = crest(opp);
-                                        return c.logo
-                                            ? React.createElement("img", { className: "gc-logo", src: c.logo, alt: "" })
-                                            : React.createElement("span", { className: "gc-logo blank", style: c.color ? { background: c.color } : null }); })(),
-                                    React.createElement("span", { className: "gc-opp" },
-                                        React.createElement("b", null, atHome ? "vs " : "at ", opp || "TBD"),
-                                        venue ? React.createElement("i", null, venue) : null),
-                                    right,
-                                    onGo ? React.createElement("span", { className: "gc-go" }, "\u203a") : null);
-                            const monthOf = (d) => { const x = d ? new Date(d + "T12:00:00") : null;
-                                return x ? x.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : "Unscheduled"; };
-                            const dayOf = (d) => { const x = d ? new Date(d + "T12:00:00") : null;
-                                return x ? x.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : ""; };
-                            const t12 = (v) => { const p = String(v || "").split(":");
-                                if (p.length < 2) return "";
-                                let hh = parseInt(p[0], 10); const ap = hh >= 12 ? "PM" : "AM";
-                                hh = hh % 12 || 12; return `${hh}:${p[1]} ${ap}`; };
-                            // everything for this club on one timeline, newest month first
-                            const all = fixtures.map((r) => ({ d: r.date, t: r.time, opp: oppOf(r),
-                                    home: lcName(r.home) === k, venue: r.field, fx: r }))
-                                .concat(played.map((g) => { const L = line(g);
-                                    return { d: g.date, t: g.gameTime, opp: L.opp, home: L.home,
-                                        venue: g.fieldName, res: L, gm: g }; }));
-                            const byMonth = {};
-                            all.forEach((x) => { const m = monthOf(x.d); (byMonth[m] = byMonth[m] || []).push(x); });
-                            const months = Object.keys(byMonth).sort((a, b) => {
-                                const pa = byMonth[a][0].d || "", pb = byMonth[b][0].d || "";
-                                return pb.localeCompare(pa);
-                            });
-                            return React.createElement(React.Fragment, null,
-                            React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 10 } },
-                                React.createElement("button", { className: "dg ghost", onClick: () => openFxSheet(t, null) }, "Add a game"),
-                                React.createElement("button", { className: "dg ghost", onClick: () => { setTeamPage(null); setSchedMode("season"); setSchedOpen(true); setBulkAdd({ opp: "", us: t.name, day: "2", time: "18:30", field: "", start: gameDate, count: "10", every: "1", homeFirst: true }); } }, "Add weekly games")),
-                            fixtures[0] && React.createElement(React.Fragment, null,
-                                React.createElement("div", { className: "sit-sec" }, "Next game"),
-                                gcard("next", dayOf(fixtures[0].date), t12(fixtures[0].time),
-                                    oppOf(fixtures[0]), lcName(fixtures[0].home) === k, fixtures[0].field,
-                                    React.createElement("span", { className: "gc-time" }, t12(fixtures[0].time)),
-                                    () => openFxSheet(t, fixtures[0]))),
-                            months.map((m) => React.createElement(React.Fragment, { key: m },
-                                React.createElement("div", { className: "sit-sec", style: { marginTop: 12 } }, m),
-                                byMonth[m].sort((a, b) => String(a.d || "").localeCompare(String(b.d || "")))
-                                    .map((x, i) => gcard(m + i, dayOf(x.d), t12(x.t), x.opp, x.home, x.venue,
-                                        x.res
-                                            ? React.createElement("span", { className: `gc-res ${x.res.res}` }, x.res.res, " ", x.res.score)
-                                            : React.createElement("span", { className: "gc-time" }, t12(x.t)),
-                                        // a finished game opens its box score, play-by-play
-                                        // and decisions; an upcoming one opens the game sheet
-                                        x.fx ? () => openFxSheet(t, x.fx)
-                                            : x.gm ? () => { setTeamPage(null); reopenGame(x.gm); } : null)))),
-                            !fixtures.length && !played.length && React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, "No games yet. Add a schedule and they'll appear here.")); })(),
-                        teamTab === "stats" && React.createElement("div", null,
-                            React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, `${played.length} games scored.`),
-                            React.createElement("button", { className: "dg hit", style: { width: "100%" }, onClick: () => { setTeamPage(null); setSeasonTeam(t.name); setSeasonOpen(true); } }, "Open season stats")),
-                        teamTab === "roster" && React.createElement("div", null,
-                            t.roster.length === 0
-                                ? React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, "No roster saved. Save one from the lineup screen and it'll live here.")
-                                : t.roster.map((p, i) => React.createElement("div", { className: "tp-row", key: i },
-                                    React.createElement("span", { className: "tp-when" }, p.num ? "#" + p.num : ""),
-                                    React.createElement("span", { className: "tp-opp" }, p.name),
-                                    React.createElement("span", { className: "tp-res" }, p.pos || ""))),
-                            React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, marginTop: 8 } }, `${t.roster.length} players`),
-                            React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 10 }, onClick: () => setTeamForm(blankTeamForm(t)) }, t.roster.length ? "Edit the roster" : "Add players")),
-                        teamTab === "share" && (() => {
-                            const label = (t.seasons[t.seasons.length - 1] || {}).label || t.name;
-                            const url = teamLink(t.name);
-                            const on = t.pageOn !== false;
-                            const mode = t.nameMode === "numbers" ? "numbers" : "names";
-                            return React.createElement("div", { className: "tp-share" },
-                                React.createElement("h3", null, "Season page"),
-                                React.createElement("p", null, "Parents and fans can follow the schedule, results, record and season stats. Games you score with a live link show a Watch live button. The page is only reachable by its link."),
-                                React.createElement("div", { className: "tp-row" },
-                                    React.createElement("span", null, "Status"),
-                                    React.createElement("b", { className: on ? "on" : "" }, on ? "On" : "Off")),
-                                React.createElement("div", { className: "tp-url" }, url),
-                                React.createElement("div", { className: "tp-two" },
-                                    React.createElement("button", { className: "dg ghost", onClick: () => {
-                                            if (on && !window.confirm("Turn the season page off? The link stops working for anyone you have given it to."))
-                                                return;
-                                            patchTeam(t.id, { pageOn: !on });
-                                        } }, on ? "Turn off season page" : "Turn on season page"),
-                                    React.createElement("button", { className: "dg ghost", disabled: !on, onClick: () => {
-                                            if (navigator.share) { navigator.share({ title: `${t.name} \u2014 ${label}`, url }).catch(() => { }); return; }
-                                            try { navigator.clipboard.writeText(url); alert("Link copied."); } catch (_a) { }
-                                        } }, "Share link")),
-                                // Children's names on a page one share away from anyone. Numbers
-                                // only is the safe default to offer, and it is one tap.
-                                React.createElement("div", { className: "tp-row names" },
-                                    React.createElement("span", null, "Player names"),
-                                    React.createElement("div", { className: "tp-seg" },
-                                        React.createElement("button", { className: mode === "names" ? "on" : "", onClick: () => patchTeam(t.id, { nameMode: "names" }) }, "Show names"),
-                                        React.createElement("button", { className: mode === "numbers" ? "on" : "", onClick: () => patchTeam(t.id, { nameMode: "numbers" }) }, "Numbers only"))),
-                                React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 14 }, disabled: !on, onClick: () => {
-                                        const k2 = lcName(t.name);
-                                        const mine = games.filter((g) => lcName(g.away && g.away.name) === k2 || lcName(g.home && g.home.name) === k2);
-                                        mine.forEach((g) => publishSavedGameSmart(g, () => { }));
-                                        const fx = schedule.filter((r) => !r.played && (lcName(r.away) === k2 || lcName(r.home) === k2));
-                                        fx.forEach((r) => publishFixture(r, false));
-                                        alert(`Sent ${mine.length} result${mine.length === 1 ? "" : "s"} and ${fx.length} upcoming game${fx.length === 1 ? "" : "s"} to the season page.`);
-                                    } }, "Send update now"));
-                        })(),
-                        null),
-                    React.createElement("div", { className: "tp-tabs" },
-                        [["schedule", "Schedule"], ["stats", "Stats"], ["roster", "Roster"], ["share", "Share"]]
-                            .map(([v, lbl]) => React.createElement("button", { key: v, className: teamTab === v ? "on" : "", onClick: () => setTeamTab(v) }, lbl))))); })(),
             archiveView && (() => {
                 const r = archiveView;
                 const ls = r.linescore || (r.snapshot && r.snapshot.game && r.snapshot.game.linescore) || [];
@@ -10814,7 +10718,7 @@ function DugoutScorecard() {
                                 React.createElement("td", null, (r.errors && r.errors[sd]) || 0))))),
                         React.createElement("div", { className: "sit-sec" }, `Play-by-play \u00b7 ${log.length} events`),
                         log.length === 0
-                            ? React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, "No play-by-play was recovered for this game.")
+                            ? React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, r.resultOnly?"No plays were recorded for this final.":"No play-by-play was recovered for this game.")
                             : React.createElement("div", { className: "plog", style: { textAlign: "left", maxHeight: "46vh", overflowY: "auto" } },
                                 log.slice().reverse().map((e, i) => React.createElement("div", { className: "plog-row", key: i },
                                     React.createElement("span", { className: "plog-inn" }, `${e.h === "bottom" ? "B" : "T"}${e.i || ""}`),
@@ -10827,7 +10731,7 @@ function DugoutScorecard() {
                                                 e.r || "")
                                             : React.createElement("i", { style: { color: e.k === "half" ? "var(--amberw)" : "var(--powder)" } }, e.t || ""))))),
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, marginTop: 8 } },
-                            "Recovered from the live relay. Per-player box score wasn\u2019t part of the broadcast, so it isn\u2019t here."),
+                            r.resultOnly?"Final score entered manually.":r.reviewOnly?"Reviewing a saved game. Your current game is still open.":"Recovered from the live relay. Per-player box score wasn\u2019t part of the broadcast, so it isn\u2019t here."),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 8 }, onClick: () => setArchiveView(null) }, "Close")))); })(),
             delayMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setDelayMenu(false) },
                 React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
@@ -10939,7 +10843,7 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost", style: { width: "100%" }, onClick: () => { setSettingsOpen(false); setSetPane(null); } }, "Done"),
                         React.createElement("p", { className: "set-ver" },
                             "DugoutIQ \u2014 Manage the Game \u00B7 App v",
-                            APP_VERSION + " · Game Day 5"))))); })(),
+                            APP_VERSION + " · Game Day 6"))))); })(),
             liveOpen && (React.createElement("div", { className: "modal-back", onClick: () => setLiveOpen(false) },
                 React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
                     React.createElement("h3", null, "Live spectator link"),
