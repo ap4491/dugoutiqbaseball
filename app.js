@@ -1372,6 +1372,11 @@ const persistGames = (list) => {
         });
 };
 const GD_PATHS={
+ calendar:'M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M7 3v4M17 3v4M3 10h18M8 15h2M14 15h2',
+ save:'M4 3h12l5 5v13H3V3ZM7 3v6h9V3M7 21v-7h10v7',
+ upload:'M3 16v5h18v-5M12 16V3M6 9l6-6 6 6',
+ scan:'M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M7 9h10M7 12h10M7 15h7',
+ minus:'M5 12h14',
  ball:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M5 5q8 7 0 14M19 5q-8 7 0 14',
  diamond:'M12 2 2 12l10 10 10-10z M9 12l3-3 3 3-3 3z',
  fan:'M8 8a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -5698,7 +5703,7 @@ function DugoutScorecard() {
         reader.readAsDataURL(file);
     };
     // v264: the team-first home is the default. Only an explicit "0" — set by
-    // tapping "Use the old setup screen" — keeps the old screen on open.
+    // tapping "Open game setup" — opens game setup by default.
     const [homeMode, setHomeMode] = useState(() => { try {
         return localStorage.getItem("dugoutiq-home-v1") !== "0";
     }
@@ -8059,6 +8064,157 @@ function DugoutScorecard() {
         };
     },[gdMenu]);
     useEffect(()=>{if(gdMenu==="fans") sendFanView()},[gdMenu,game,teams,liveVideo]);
+    // Pre-game workspace. These controls use the same lineup, rules and import
+    // handlers as the team hub and the scorer.
+    const [setupSide,chooseSetupSide]=useState("away");
+    const [setupDetails,showSetupDetails]=useState(true);
+    const [setupRules,toggleSetupRules]=useState(false);
+    const [setupStyle,toggleSetupStyle]=useState(false);
+    const inSetup=licensed && phase==="setup" && !homeMode;
+    useEffect(()=>{
+        if(!inSetup)return;
+        chooseSetupSide("away");showSetupDetails(true);
+        toggleSetupRules(false);toggleSetupStyle(false);setSetupMsg("");
+        window.scrollTo(0,0);
+    },[inSetup]);
+    useEffect(()=>{
+        if(!setupMsg)return;
+        const t=setTimeout(()=>setSetupMsg(""),5200);
+        return ()=>clearTimeout(t);
+    },[setupMsg]);
+    const setupLayout=useRef(null);
+    const resetSetupScroll=()=>{
+        const grid=setupLayout.current;
+        if(!grid||!window.matchMedia("(max-width: 760px)").matches)return;
+        const header=grid.closest(".shell")?.querySelector(".u-header");
+        const offset=(header?.offsetHeight||57)+grid.previousElementSibling.offsetHeight+14;
+        if(grid.getBoundingClientRect().top<offset)
+            window.scrollBy(0,grid.getBoundingClientRect().top-offset);
+    };
+    const startSetupGame=()=>{
+        if(game){setConfirmNew(true);return}
+        playBall();window.scrollTo(0,0);
+    };
+    const gdSetup=()=>{
+        const h=gdEl, ico=gdIcon, btn=gdBtn, side=setupSide, team=teams[side], both=["away","home"];
+        const label=sd=>sd==="away"?"Away":"Home";
+        const name=sd=>teams[sd].name.trim()||label(sd);
+        const changeSide=sd=>{
+            resetSetupScroll();
+            if(sd!==side)toggleSetupStyle(false);
+            chooseSetupSide(sd);showSetupDetails(false);
+        };
+        const setCoach=coach=>setTeams(t=>({...t,[side]:{...t[side],coach}}));
+        const chooseDivision=dv=>{
+            setDivision(dv);
+            setNoWalk({away:dv==="12U Girls",home:dv==="12U Girls"});
+            if(dv&&PITCH_DIVISIONS[dv])setPitchLimit(PITCH_DIVISIONS[dv][4]);
+        };
+        const setStarter=(sd,v)=>{
+            const index=v===""?-1:Number(v);
+            setTeams(t=>{
+                const lu=t[sd].lineup;
+                const previous=lu.findIndex(pl=>pl.pos==="P");
+                const oldPos=lu[index]?.pos||"";
+                const lineup=lu.map((pl,i)=>i===index?{...pl,pos:"P"}:pl.pos==="P"?{...pl,pos:i===previous&&oldPos!=="P"?oldPos:""}:pl);
+                return {...t,[sd]:{...t[sd],lineup}};
+            });
+        };
+        const mark=(sd,small=false)=>{
+            const t=teams[sd];
+            return t.logo?h("img",{className:"gs-mark",src:t.logo,alt:""}):
+                h("span",{className:"gs-mark gs-initial",style:{background:teamColor(sd)}},autoAbbr(name(sd)).slice(0,small?2:3).toUpperCase());
+        };
+        const club=sd=>h("button",{type:"button",className:"gs-club gs-"+sd,onClick:()=>changeSide(sd),"aria-label":"Edit "+label(sd)+" lineup for "+name(sd)},
+            mark(sd),h("div",null,h("small",null,label(sd)),h("strong",null,name(sd)),h("span",null,teams[sd].lineup.length+" batters")));
+        const field=(caption,node,cls="")=>h("label",{className:"gs-field "+cls},h("span",null,caption),node);
+        const input=(value,set,props={})=>h("input",{className:"dg-in",value:value??"",onChange:e=>set(e.target.value),...props});
+        const option=(v,title)=>h("option",{key:String(v),value:v},title);
+        const select=(value,set,opts,aria)=>h("select",{className:"dg-sel",value,onChange:e=>set(e.target.value),"aria-label":aria},opts.map(([v,title])=>option(v,title)));
+        const heading=(icon,title,tail)=>h("div",{className:"gs-heading"},ico(icon,20),h("h2",null,title),tail);
+        const tab=(sd,txt)=>h("button",{key:sd,type:"button","aria-pressed":sd==="details"?setupDetails:!setupDetails&&sd===side,onClick:()=>sd==="details"?(resetSetupScroll(),showSetupDetails(true)):changeSide(sd)},txt);
+        const toggle=(checked,set,text)=>h("label",{className:"gs-toggle"},h("input",{type:"checkbox",checked,onChange:e=>set(e.target.checked)}),h("span",null,text));
+        const files=h("div",{className:"gs-files"},
+            btn("Import",()=>{setImportText("");setImportOpen(true)},"gs-tool","upload",false,"Import lineups"),
+            btn("Export",copyLineups,"gs-tool","download",false,"Export lineups"));
+        const hero=h("section",{className:"gs-match","aria-label":"Matchup"},club("away"),
+            h("div",{className:"gs-vs"},h("span",null,"VS")),club("home"));
+        const info=h("section",{className:"gs-card gs-info"},
+            heading("calendar","Game details"),
+            h("div",{className:"gs-form"},
+                field("Date",input(gameDate,setGameDate,{type:"date","aria-label":"Game date"})),
+                field("Start time",input(gameTime,setGameTime,{type:"time","aria-label":"Game time"})),
+                field("Field",input(fieldName,setFieldName,{placeholder:"Field or diamond","aria-label":"Field or diamond"}),"wide"),
+                field("Game type",select(gameType,setGameType,[["season","Season"],["playoff","Playoff"],["tournament","Tournament"],["exhibition","Exhibition"]],"Game type")),
+                field("Division",h("select",{className:"dg-sel",value:division,onChange:e=>chooseDivision(e.target.value),"aria-label":"Age division for pitch count rules"},
+                    option("","Off"),DIVISION_GROUPS.map(g=>h("optgroup",{key:g.label,label:g.label},g.keys.map(d=>option(d,d)))))),
+                (gameType==="tournament"||gameType==="playoff")&&field(gameType==="tournament"?"Tournament name":"Playoff name",input(eventName,setEventName,{placeholder:"Event name",list:"dg-events","aria-label":"Tournament or playoff name"}),"wide"),
+                h("datalist",{id:"dg-events"},eventList().map(n=>option(n,n)))));
+        const starters=h("section",{className:"gs-card gs-starters"},heading("ball","Starting pitchers"),
+            both.map(sd=>{
+                const lu=teams[sd].lineup, idx=lu.findIndex(p=>p.pos==="P");
+                return h("div",{key:sd,className:"gs-pitcher"},mark(sd,true),h("span",null,h("small",null,label(sd)),h("b",null,name(sd))),
+                    select(idx<0?"":String(idx),v=>setStarter(sd,v),[["","Select pitcher"],...lu.map((p,i)=>[String(i),numLabel(p.name||"Batter "+(i+1),p.num)])],label(sd)+" starting pitcher"));
+            }),
+            h("p",{className:"gs-note"},"Changing starters swaps the two players’ field positions."));
+        const rules=h("section",{className:"gs-card gs-rules"},heading("tune","Game rules"),
+            h("div",{className:"gs-limit"},h("div",null,h("b",null,"Pitch limit"),h("span",null,pitchLimit>0?"Warning at "+Math.max(0,pitchLimit-10)+" pitches":"Limit off")),
+                h("div",null,input(pitchLimit,v=>setPitchLimit(Math.max(0,parseInt(v||"0",10))),{type:"number",min:0,max:200,inputMode:"numeric","aria-label":"Pitch limit per pitcher",onFocus:e=>e.target.select()}),h("span",null,"per pitcher"))),
+            division&&PITCH_DIVISIONS[division]&&h("p",{className:"gs-thresholds"},division.startsWith("LL ")?"Little League":division.startsWith("USSSA ")?"Pitch Smart":"BNS"," thresholds · ",PITCH_DIVISIONS[division].join(" / ")),
+            h("button",{className:"gs-disclosure",type:"button",onClick:()=>toggleSetupRules(v=>!v),"aria-expanded":setupRules},"Additional rules",ico(setupRules?"minus":"plus",17)),
+            setupRules&&h("div",{className:"gs-form gs-extra"},
+                field("Runs per half-inning",select(String(runCap),v=>setRunCap(Number(v)),[["0","No limit"],...[3,4,5,6,7,8,10].map(n=>[String(n),n+" runs"])],"Runs allowed per inning")),
+                field("Mercy rule",select(mercy,setMercy,[["","Off"],["12@4,10@5","12@4, 10@5"],["15@3,10@4,8@5","15@3, 10@4, 8@5"],["10@4","10@4"],["15@4","15@4"]],"Mercy rule")),
+                runCap>0&&toggle(capLastOpen,setCapLastOpen,"No run limit in the last inning ("+scheduledInnings()+"+)"),
+                field("Extra-inning runners",select(extraRunner,setExtraRunner,[["off","None"],["second","On second"],["both","First and second"]],"Extra innings baserunners"),"wide"),
+                h("p",{className:"gs-note wide"},"Set the pitch limit to 0 to turn it off. Mercy rules show runs @ innings. Extra runners are off in elimination games."),
+                h("b",{className:"wide"},"Coach pitch on ball four"),
+                both.map(sd=>h("div",{key:sd,className:"wide"},toggle(!!noWalk[sd],v=>setNoWalk(n=>({...n,[sd]:v})),label(sd)+" · "+name(sd))))));
+        const styleTools=setupStyle&&h("div",{className:"gs-custom"},
+            h("div",{className:"gs-palette"},PRESET_TEAM_COLORS.map(c=>h("button",{key:c,type:"button","aria-label":"Use team colour "+c,style:{background:c},"aria-pressed":teamColor(side)===c,onClick:()=>setTeamColor(side,c)},teamColor(side)===c&&ico("check",15))),
+                h("input",{type:"color",value:teamColor(side),onChange:e=>setTeamColor(side,e.target.value),"aria-label":"Custom team colour"})),
+            h("div",{className:"gs-logo-controls"},h("label",{className:"u-btn gs-tool"},ico("upload",16),team.logo?"Replace logo":"Add logo",
+                h("input",{type:"file",accept:"image/*",onChange:e=>onLogoPick(side,e),"aria-label":"Upload team logo"})),
+                team.logo&&btn("Remove logo",()=>setTeamLogo(side,""),"u-link","close")));
+        const teamInfo=h("div",{className:"gs-team-info"},
+            h("div",{className:"gs-form"},
+                field("Team name",input(team.name,v=>setTeamName(side,v),{placeholder:label(side)+" team","aria-label":side+" team name",onFocus:e=>{if(["HOME","VISITORS"].includes(e.target.value))e.target.select()}})),
+                field("Coach",input(team.coach,setCoach,{placeholder:"Optional","aria-label":side+" coach name"}))),
+            h("div",{className:"gs-team-tools"},
+                h("button",{type:"button",className:"gs-style-toggle","aria-expanded":setupStyle,onClick:()=>toggleSetupStyle(v=>!v)},h("i",{style:{background:teamColor(side)}}),"Colour & logo"),
+                btn("Save roster",()=>saveRoster(side),"u-link","save")),
+            styleTools);
+        const order=h("section",{className:"gs-card gs-order",key:side},
+            h("div",{className:"gs-team-tabs"},both.map(sd=>h("button",{key:sd,type:"button","aria-pressed":side===sd,onClick:()=>changeSide(sd)},h("i",{style:{background:teamColor(sd)}}),label(sd)+" lineup"))),
+            teamInfo,
+            h("div",{className:"gs-batting"},
+                heading("list","Batting order",h("span",{className:"gs-count"},team.lineup.length+" / "+MAX_BATTERS)),
+                h("div",{className:"gs-bat-tools"},
+                    h("label",{className:"u-btn gs-tool gs-scan"},ico("scan",18),scanBusy===side?"Reading card…":"Scan lineup",
+                        h("input",{type:"file",accept:"image/*",disabled:scanBusy!=null,"aria-label":"Scan lineup card",onChange:e=>{const f=e.target.files?.[0];e.target.value="";if(f)scanLineup(side,f)}})),
+                    btn("My teams"+(rosters.length?" ("+rosters.length+")":""),()=>setTeamPickSide(side),"gs-tool","team",!rosters.length,rosters.length?"Load saved team":"Save a roster to use My teams")),
+                scanMsg?.side===side&&h("p",{className:"gs-note",role:"status"},scanMsg.text)),
+            h("div",{className:"gs-colheads"},h("span",null,"Order"),h("span",null,"#"),h("span",null,"Player"),h("span",null,"Pos.")),
+            h("div",{className:"gs-rows"},team.lineup.map((p,i)=>
+                h("div",{className:"prow"+(rowDrag&&rowDrag.side===side&&rowDrag.from===i?" dragging":""),key:i,style:rowStyle(side,i),onPointerDown:rowPressDown(side,i,false),onPointerMove:rowPressMove,onPointerUp:rowPressUp,onPointerCancel:rowPressUp},
+                    h("button",{type:"button",className:"drag-handle",onPointerDown:e=>{clearHold();rowHandleDown(side,i)(e)},onPointerMove:rowHandleMove,onPointerUp:rowHandleUp,onPointerCancel:rowHandleUp,
+                        onKeyDown:e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();const to=i+(e.key==="ArrowUp"?-1:1);if(to>=0&&to<team.lineup.length){const row=e.currentTarget.parentElement.parentElement;reorderLineup(side,i,to);row.children[to].querySelector("button").focus()}}},
+                        "aria-label":"Batter "+(i+1)+" — drag or use arrow keys to reorder"},h("i",null),i+1),
+                    input(p.num,v=>setPlayer(side,i,"num",v.replace(/[^0-9]/g,"").slice(0,2)),{inputMode:"numeric",placeholder:"–","aria-label":side+" batter "+(i+1)+" number"}),
+                    input(p.name,v=>setPlayer(side,i,"name",v),{placeholder:"Player name","aria-label":side+" batter "+(i+1)+" name",onFocus:e=>{if(/^Batter \d+$/.test(e.target.value))e.target.select()}}),
+                    select(p.pos||"",v=>v==="P"?setStarter(side,String(i)):setPlayer(side,i,"pos",v),POSITIONS.map(x=>[x,x||"–"]),side+" batter "+(i+1)+" position"),
+                    team.lineup.length>MIN_BATTERS?btn("",()=>removePlayer(side,i),"gs-remove","close",false,"Remove "+side+" batter "+(i+1)):h("span",null)))),
+            h("div",{className:"gs-order-footer"},btn("Add batter",()=>addPlayer(side),"gs-tool","plus",team.lineup.length>=MAX_BATTERS),h("span",null,"Drag rows to reorder")));
+        return h("main",{className:"gs"+(setupDetails?" gs-details-first":" gs-lineup-first")},
+            h("div",{className:"gs-title"},h("h1",null,"Game setup"),files),
+            hero,
+            h("nav",{className:"gs-mobile-tabs","aria-label":"Game setup sections"},tab("details","Details"),tab("away","Away lineup"),tab("home","Home lineup")),
+            h("div",{className:"gs-layout",ref:setupLayout},order,
+                h("div",{className:"gs-sidebar"},info,starters,rules,
+                    games.length>0&&btn("Season stats",()=>{if(!seasonTeam)setSeasonTeam(seasonTeamList()[0]||"");setSeasonSort({col:"ab",dir:-1});setSeasonOpen(true)},"gs-tool","chart"))),
+            setupMsg&&h("div",{role:"status",className:"gs-status"},setupMsg));
+    };
+
     const gdHeader=()=>{
         const h=gdEl,playing=phase==="game"&&game;
         return h("header",{className:"u-header"},h("div",{className:"u-head"},
@@ -8070,7 +8226,7 @@ function DugoutScorecard() {
           h("div",{className:"u-actions"},
             gdBtn("",()=>gdSetNight(n=>!n),"u-icon",gdNight?"sun":"moon",false,gdNight?"Daylight mode":"Night mode"),
             licensed&&gdBtn("",()=>setSettingsOpen(true),"u-icon","tune",false,"Settings"),
-            licensed&&gdBtn("New game",()=>game?setConfirmNew(true):setHomeMode(false),"u-primary u-new","plus"))));
+            licensed&&(inSetup?gdBtn("Play ball",startSetupGame,"u-primary u-new","bat"):gdBtn("New game",()=>game?setConfirmNew(true):setHomeMode(false),"u-primary u-new","plus")))));
     };
     const gdPitchClass = label => /^ball(?: |$)/i.test(label) ? "pitch-ball" :
         /^(?:(?:swinging|looking|called) )?strike|strikes out/i.test(label) ? "pitch-strike" : "";
@@ -8303,7 +8459,7 @@ function DugoutScorecard() {
 
 
     /* ---------------- render ---------------- */
-    return (React.createElement("div", { className: "dg-root gd-root" + (gdNight ? " is-dark" : "") + (phase==="game" ? " scoring" : ""), style: { "--accent": themeColor } },
+    return (React.createElement("div", { className: "dg-root gd-root" + (gdNight ? " is-dark" : "") + (phase==="game" ? " scoring" : inSetup?" pregame":""), style: { "--accent": themeColor } },
         React.createElement("style", null, `
 
 
@@ -9332,140 +9488,9 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost home-menu", onClick: () => setGamesOpen(true) },
                             React.createElement("span", null, "Saved games"),
                             React.createElement("b", null, games.length ? `${games.length} \u203a` : "\u203a")),
-                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 26, fontSize: 12 }, onClick: () => { setHomeMode(false); try { localStorage.setItem("dugoutiq-home-v1", "0"); } catch (_a) { } } }, "Use the old setup screen")));
+                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 26, fontSize: 12 }, onClick: () => { setHomeMode(false); try { localStorage.setItem("dugoutiq-home-v1", "0"); } catch (_a) { } } }, "Open game setup")));
             })(),
-            licensed && phase === "setup" && !homeMode && (React.createElement(React.Fragment, null,gdEl("h1",{className:"u-pageTitle"},"Game setup"),
-                React.createElement("div", { className: "btnrow", style: { marginBottom: 14, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" } },
-                    React.createElement("button", { className: "dg ghost", onClick: () => { setHomeMode(true); try { localStorage.setItem("dugoutiq-home-v1", "1"); } catch (_a) { } } }, "← Team home"),
-                    React.createElement("button", { className: "dg ghost", onClick: () => setGamesOpen(true) },
-                        "\uD83D\uDCC1 Saved games",
-                        games.length ? ` (${games.length})` : ""),
-                    games.length > 0 && (React.createElement("button", { className: "dg ghost", onClick: () => {
-                            if (!seasonTeam)
-                                setSeasonTeam(seasonTeamList()[0] || "");
-                            setSeasonSort({ col: "ab", dir: -1 });
-                            setSeasonOpen(true);
-                        } }, "\uD83D\uDCCA Season stats")),
-                    React.createElement("label", { className:"u-date" }, "Game date",
-                        React.createElement("input", { type: "date", className: "dg-in", style: { width: "auto" }, value: gameDate, onChange: (e) => setGameDate(e.target.value), "aria-label": "Game date" }),
-                        React.createElement("input", { type: "time", className: "dg-in", style: { width: "auto" }, value: gameTime, onChange: (e) => setGameTime(e.target.value), "aria-label": "Game time" }),
-                        React.createElement("input", { className: "dg-in", style: { width: "auto", minWidth: 110 }, placeholder: "Field", value: fieldName, onChange: (e) => setFieldName(e.target.value), "aria-label": "Field or diamond" }))),
-                React.createElement("div", { className: "setup-grid" }, ["away", "home"].map((side) => (React.createElement("div", { className: "setup-card", key: side },
-                    React.createElement("h2", null, side === "away" ? "Visiting Club" : "Home Club"),
-                    React.createElement("input", { className: "dg-in teamname-in", value: teams[side].name, onChange: (e) => setTeamName(side, e.target.value), "aria-label": `${side} team name` }),
-                    React.createElement("input", { className: "dg-in", placeholder: "Coach", value: teams[side].coach || "", onChange: (e) => setTeams((t) => Object.assign({}, t, { [side]: Object.assign({}, t[side], { coach: e.target.value }) })), "aria-label": `${side} coach name` }),
-                    React.createElement("label", { className: `scan-bar ${scanBusy === side ? "busy" : ""}` },
-                        React.createElement("span", { className: "scan-ico", "aria-hidden": "true" }, scanBusy === side
-                            ? React.createElement("span", { className: "scan-spin" })
-                            : React.createElement("svg", { viewBox: "0 0 24 24", width: "19", height: "19", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round" },
-                                React.createElement("path", { d: "M3 8V5.5A1.5 1.5 0 0 1 4.5 4H7" }),
-                                React.createElement("path", { d: "M17 4h2.5A1.5 1.5 0 0 1 21 5.5V8" }),
-                                React.createElement("path", { d: "M21 16v2.5a1.5 1.5 0 0 1-1.5 1.5H17" }),
-                                React.createElement("path", { d: "M7 20H4.5A1.5 1.5 0 0 1 3 18.5V16" }),
-                                React.createElement("path", { d: "M7 9.5h10M7 12.5h7M7 15.5h4" }))),
-                        React.createElement("span", { className: "scan-txt" },
-                            React.createElement("b", null, scanBusy === side ? "Reading the card\u2026" : "Scan lineup card"),
-                            React.createElement("small", null, scanBusy === side ? "This takes a few seconds" : "Snap a photo \u2014 names, numbers, positions fill in")),
-                        scanBusy !== side && React.createElement("span", { className: "scan-arrow", "aria-hidden": "true" }, "\u203A"),
-                        React.createElement("input", { type: "file", accept: "image/*", style: { display: "none" }, disabled: scanBusy != null, onChange: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; scanLineup(side, f); } })),
-                    scanMsg && scanMsg.side === side && (React.createElement("p", { className: `scan-msg ${scanMsg.ok ? "ok" : "err"}` }, scanMsg.text)),
-                    React.createElement("div", { className: "team-custom" },
-                        PRESET_TEAM_COLORS.map((c) => (React.createElement("button", { key: c, type: "button", className: `swatch ${teamColor(side) === c ? "sel" : ""}`, style: { background: c }, onClick: () => setTeamColor(side, c), "aria-label": `Set ${side} team color` }))),
-                        React.createElement("input", { type: "color", className: "swatch-custom", value: teamColor(side), onChange: (e) => setTeamColor(side, e.target.value), "aria-label": `Custom ${side} team color` }),
-                        React.createElement("label", { className: "logo-btn" },
-                            teams[side].logo ? (React.createElement("img", { src: teams[side].logo, alt: "team logo" })) : ("＋ Logo"),
-                            React.createElement("input", { type: "file", accept: "image/*", onChange: (e) => onLogoPick(side, e), style: { display: "none" } })),
-                        teams[side].logo && (React.createElement("button", { type: "button", className: "logo-rm", onClick: () => setTeamLogo(side, ""), "aria-label": "Remove logo" }, "\u2715"))),
-                    React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 10 } },
-                        React.createElement("button", { className: "dg ghost rosterbtn", onClick: () => saveRoster(side) }, "\uD83D\uDCBE Save roster"),
-                        React.createElement("button", { className: "dg ghost rosterbtn", onClick: () => setTeamPickSide(side), disabled: !rosters.length },
-                            "\uD83D\uDCC2 My teams (",
-                            rosters.length,
-                            ")")),
-                    teams[side].lineup.map((p, i) => (React.createElement("div", { className: `prow ${rowDrag && rowDrag.side === side && rowDrag.from === i ? "dragging" : ""}`, key: i, style: rowStyle(side, i), onPointerDown: rowPressDown(side, i, false), onPointerMove: rowPressMove, onPointerUp: rowPressUp, onPointerCancel: rowPressUp },
-                        React.createElement("button", { className: "drag-handle", onPointerDown: (e) => { clearHold(); rowHandleDown(side, i)(e); }, onPointerMove: rowHandleMove, onPointerUp: rowHandleUp, onPointerCancel: rowHandleUp, "aria-label": `Batter ${i + 1} — drag to reorder` },
-                            i + 1,
-                            React.createElement("span", { className: "grip" }, "\u2261")),
-                        React.createElement("input", { className: "dg-in jersey-in", value: p.num || "", onChange: (e) => setPlayer(side, i, "num", e.target.value.replace(/[^0-9]/g, "").slice(0, 2)), inputMode: "numeric", placeholder: "#", "aria-label": `${side} batter ${i + 1} number` }),
-                        React.createElement("input", { className: "dg-in", value: p.name, onChange: (e) => setPlayer(side, i, "name", e.target.value), "aria-label": `${side} batter ${i + 1} name` }),
-                        React.createElement("select", { className: "dg-sel", value: p.pos, onChange: (e) => setPlayer(side, i, "pos", e.target.value), "aria-label": `${side} batter ${i + 1} position` }, POSITIONS.map((pos) => (React.createElement("option", { key: pos, value: pos }, pos || "POS")))),
-                        teams[side].lineup.length > MIN_BATTERS ? (React.createElement("button", { className: "rm", onClick: () => removePlayer(side, i), "aria-label": `Remove ${side} batter ${i + 1}` }, "\u00D7")) : (React.createElement("span", null))))),
-                    React.createElement("button", { className: "dg ghost addrow", onClick: () => addPlayer(side), disabled: teams[side].lineup.length >= MAX_BATTERS },
-                        "+ Add batter (",
-                        teams[side].lineup.length,
-                        ")"),
-                    )))),
-                React.createElement("div", { className: "setup-card limitcard" },
-                    React.createElement("h2", null, "League Pitch Limit"),
-                    React.createElement("div", { className: "limitrow", style: { marginBottom: 8 } },
-                        React.createElement("select", { className: "dg-sel", value: division, onChange: (e) => {
-                                const dv = e.target.value;
-                                setDivision(dv);
-                                setNoWalk({ away: dv === "12U Girls", home: dv === "12U Girls" });
-                                if (dv && PITCH_DIVISIONS[dv])
-                                    setPitchLimit(PITCH_DIVISIONS[dv][4]); // daily max
-                            }, "aria-label": "Age division for pitch count rules" },
-                            React.createElement("option", { value: "" }, "Off"),
-                            DIVISION_GROUPS.map((grp) => (React.createElement("optgroup", { key: grp.label, label: grp.label }, grp.keys.map((d) => (React.createElement("option", { key: d, value: d }, d))))))),
-                        React.createElement("span", { className: "limithint" }, division
-                            ? `${division.startsWith("LL ") ? "Little League" : division.startsWith("USSSA ") ? "Pitch Smart" : "BNS"} thresholds ${PITCH_DIVISIONS[division].join(" / ")}`
-                            : "age division \u00B7 pitch count rules + sheet")),
-                    React.createElement("div", { className: "limitrow" },
-                        React.createElement("select", { className: "dg-sel", value: gameType, onChange: (e) => setGameType(e.target.value), "aria-label": "Game type" },
-                            React.createElement("option", { value: "season" }, "Season"),
-                            React.createElement("option", { value: "playoff" }, "Playoff"),
-                            React.createElement("option", { value: "tournament" }, "Tourney"),
-                            React.createElement("option", { value: "exhibition" }, "Exhib.")),
-                        React.createElement("span", { className: "limithint" }, "game type \u00b7 season stats can filter by this")),
-                    (gameType === "tournament" || gameType === "playoff") && React.createElement("div", { className: "limitrow" },
-                        React.createElement("input", { className: "dg-in", list: "dg-events", value: eventName, placeholder: "Name", onChange: (e) => setEventName(e.target.value), "aria-label": "Tournament or playoff name" }),
-                        React.createElement("span", { className: "limithint" }, "name it to keep each event's stats separate"),
-                        React.createElement("datalist", { id: "dg-events" }, eventList().map((n) => React.createElement("option", { key: n, value: n })))),
-                    React.createElement("div", { className: "limitrow" },
-                        React.createElement("select", { className: "dg-sel", value: String(runCap), onChange: (e) => setRunCap(parseInt(e.target.value, 10) || 0), "aria-label": "Runs allowed per inning" },
-                            React.createElement("option", { value: "0" }, "None"),
-                            [3, 4, 5, 6, 7, 8, 10].map((v) => React.createElement("option", { key: v, value: String(v) }, `${v} runs`))),
-                        React.createElement("span", { className: "limithint" }, runCap > 0
-                            ? (capLastOpen ? `capped \u00B7 last inning (${scheduledInnings()}+) open` : "capped every inning")
-                            : "runs per half-inning")),
-                    runCap > 0 && React.createElement("label", { className: "togglerow" },
-                        React.createElement("input", { type: "checkbox", checked: capLastOpen, onChange: (e) => setCapLastOpen(e.target.checked), "aria-label": "Last inning has no run limit" }),
-                        React.createElement("span", null, "Last inning open (no run limit)")),
-                    React.createElement("div", { className: "limitrow" },
-                        React.createElement("select", { className: "dg-sel", value: mercy, onChange: (e) => setMercy(e.target.value), "aria-label": "Mercy rule" },
-                            React.createElement("option", { value: "" }, "No mercy"),
-                            React.createElement("option", { value: "12@4,10@5" }, "12@4, 10@5"),
-                            React.createElement("option", { value: "15@3,10@4,8@5" }, "15@3, 10@4, 8@5"),
-                            React.createElement("option", { value: "10@4" }, "10@4"),
-                            React.createElement("option", { value: "15@4" }, "15@4")),
-                        React.createElement("span", { className: "limithint" }, "mercy rule \u00b7 runs @ innings")),
-                    React.createElement("div", { className: "limitrow" },
-                        React.createElement("select", { className: "dg-sel", value: extraRunner, onChange: (e) => setExtraRunner(e.target.value), "aria-label": "Extra innings baserunners" },
-                            React.createElement("option", { value: "off" }, "None"),
-                            React.createElement("option", { value: "second" }, "On 2nd"),
-                            React.createElement("option", { value: "both" }, "1st + 2nd")),
-                        React.createElement("span", { className: "limithint" }, "extra-inning runners \u00b7 off in elimination games")),
-                    // Set by the division, but overridable per team so an exhibition
-                    // can run a coach-pitch club against one that walks.
-                    ["away", "home"].map((sd) => React.createElement("label", { className: "togglerow", key: sd },
-                        React.createElement("input", { type: "checkbox", checked: !!noWalk[sd], onChange: (e) => setNoWalk(Object.assign({}, noWalk, { [sd]: e.target.checked })), "aria-label": `${sd} team coach pitch on ball four` }),
-                        React.createElement("span", null, `${(teams[sd].name || (sd === "away" ? "Visitors" : "Home")).slice(0, 18)}: no walks \u2014 coach pitch on ball 4`))),
-                    React.createElement("div", { className: "limitrow" },
-                        React.createElement("input", { className: "dg-in", type: "number", min: "0", max: "200", value: pitchLimit, onChange: (e) => setPitchLimit(Math.max(0, parseInt(e.target.value || "0", 10))), "aria-label": "Pitch limit per pitcher" }),
-                        React.createElement("span", { className: "limithint" },
-                            "per pitcher \u00B7 warning lights at ",
-                            pitchLimit > 0 ? Math.max(0, pitchLimit - 10) : "—",
-                            " \u00B7 set 0 to turn off"))),
-                React.createElement("div", { className: "btnrow r3", style: { marginTop: 12 } },
-                    React.createElement("button", { className: "dg ghost", onClick: copyLineups }, "Export lineups"),
-                    React.createElement("button", { className: "dg ghost", onClick: () => {
-                            setImportText("");
-                            setImportOpen(true);
-                        } }, "Import lineups"),
-                    React.createElement("span", null)),
-                setupMsg && React.createElement("div", { className: "setup-msg" }, setupMsg),
-                React.createElement("div", { style: { marginTop: 10 } },
-                    React.createElement("button", { className: "dg hit", style: { width: "100%", fontSize: 20, padding: "14px 0" }, onClick: playBall }, "\u26BE Play Ball")))),
+            inSetup && gdSetup(),
             licensed && phase === "game" && game && gdScorer(),
             pbpOpen && game && (React.createElement("div", { className: "modal-back", onClick: () => { setPbpOpen(false); setPbpEdit(null); } },
                 React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
@@ -10690,7 +10715,7 @@ function DugoutScorecard() {
                                 catch (_a) { }
                                 setSettingsOpen(false);
                                 setSetPane(null);
-                            } }, homeMode ? "\u21A9 Back to the old setup screen" : "\u2728 Try the new team home screen"),
+                            } }, homeMode ? "\u21A9 Back to game setup" : "\u2728 Try the new team home screen"),
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, margin: "0 0 10px" } },
                             "Your clubs, their schedules and one tap to score the next game. Switch back any time \u2014 nothing is lost either way."),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 6 }, onClick: () => location.reload() }, "\u21BB Reload the app"),
@@ -10770,7 +10795,7 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost", style: { width: "100%" }, onClick: () => { setSettingsOpen(false); setSetPane(null); } }, "Done"),
                         React.createElement("p", { className: "set-ver" },
                             "DugoutIQ \u2014 Manage the Game \u00B7 App v",
-                            APP_VERSION + " · Game Day 3"))))); })(),
+                            APP_VERSION + " · Game Day 4"))))); })(),
             liveOpen && (React.createElement("div", { className: "modal-back", onClick: () => setLiveOpen(false) },
                 React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
                     React.createElement("h3", null, "Live spectator link"),
@@ -10928,8 +10953,8 @@ function DugoutScorecard() {
                                 setHistory([]);
                                 setLiveVideo(""); // last game's stream is over
                                 setConfirmNew(false);
-                                playBall();
-                            } }, "Rematch \u2014 same lineups (double-header)"),
+                                playBall(); window.scrollTo(0,0);
+                            } }, inSetup?"Start with these lineups":"Rematch \u2014 same lineups (double-header)"),
                         React.createElement("button", { className: "dg outb", onClick: () => {
                                 setTeams({
                                     away: { name: "VISITORS", lineup: freshLineup("Batter") },
