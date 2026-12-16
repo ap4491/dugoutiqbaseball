@@ -549,3 +549,205 @@ body:has(.gd-root .tp-screen){overflow:hidden}
  .th-big{width:64px}.th-streak i{height:22px;width:22px}.th-game .th-date{width:35px}
 }
 @media(min-width:761px){.th-grid{grid-template-rows:min-content 1fr}.th-grid>.th-side{align-content:start}}
+
+/* Game Day menus. Only the body scrolls, keeping dismissal in reach. */
+body:has(.mq[open]),html:has(.mq[open]){overflow:hidden}
+.gd-root dialog.mq,.gd-root dialog.sp-dialog{
+ --pad:20px;box-sizing:border-box;inset:0;margin:auto;background:var(--soft);color:var(--ink);
+ width:min(490px,calc(100vw - 28px));max-width:none;max-height:90vh;max-height:90dvh;
+ border:0;border-radius:20px;box-shadow:0 25px 96px #000a2354;padding:0;isolation:isolate;overscroll-behavior:contain
+}
+.gd-root dialog.mq[open]{display:flex;flex-direction:column;overflow:hidden}
+.gd-root dialog.mq:is(.set-modal,.mq-pitch,.mq-lineup,.mq-games){width:min(560px,calc(100vw - 28px))}
+.gd-root dialog.mq.season-modal{width:min(810px,calc(100vw - 28px))}
+.gd-root dialog:is(.mq,.sp-dialog)::backdrop{background:#020c22ad;backdrop-filter:blur(5px)}
+.mq-head,.gd-root .sp-head{display:flex;align-items:center;gap:13px;padding:16px var(--pad);flex:none;background:linear-gradient(110deg,#102d57,#041330 85%);color:white;text-align:left}
+.mq-emblem,.mq-back,.mq-dismiss,.gd-root .sp-head .u-icon{display:grid;flex:none;place-items:center;border-radius:12px;width:42px;height:42px;color:#ffa331;border:1px solid #ffffff20;background:#ffffff0d;padding:0}
+.mq-back,.mq-dismiss,.gd-root .sp-head .u-icon{cursor:pointer;color:white}
+.mq-dismiss,.gd-root .sp-head .u-icon{border:0;background:#ffffff15;border-radius:50%;width:38px;height:38px;min-height:38px}
+.mq-heading,.sp-head>div{flex:1;min-width:0}
+.mq-kicker,.gd-root .sp-head .sp-caption{font:700 12px/1.2 Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#ffa331;margin:0 0 4px}
+.gd-root .mq .mq-title,.gd-root .sp-head h3{font:700 22px/1.18 Inter,sans-serif;letter-spacing:-.65px;margin:0;color:#fff;overflow-wrap:anywhere}
+.gd-root .mq h3.mq-title:focus,.gd-root .sp-dialog #sp-title:focus{outline:none!important}
+.mq-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:var(--pad);scroll-padding:16px;position:relative;text-align:left}
+.mq-body>:last-child,.mq-body>.btnrow:last-child{margin-bottom:0}
+.gd-root .mq-body>p:first-child{font-size:15px;line-height:1.52;color:var(--muted);margin:0 0 16px}
+.gd-root .mq .btnrow{gap:9px}
+.gd-root .mq .dg,.gd-root .mq .sg-act{
+ font:700 14px/1.35 Inter,sans-serif;text-transform:none;letter-spacing:-.2px;
+ border-radius:12px;border:1px solid var(--line);min-height:46px;background:var(--paper);color:var(--ink);
+ padding:11px 12px;box-sizing:border-box;cursor:pointer;overflow-wrap:anywhere;box-shadow:0 1px 3px #001a3b05
+}
+.gd-root .mq .dg.ghost{background:transparent;color:var(--muted)}
+.gd-root .mq .dg:is(.hit,.gold){background:#ff790b;color:#041330;border-color:#ff790b}
+.gd-root .mq :is(.outb.dg,.danger-btn.dg,.sg-act.danger){background:#fff1f2;color:#ad2334;border-color:#f4c9d0}
+.gd-root.is-dark .mq :is(.outb.dg,.danger-btn.dg,.sg-act.danger){background:#401f32;color:#ffb1ba;border-color:#704259}
+.gd-root .mq .dg:disabled,.gd-root .mq .u-opt:disabled{opacity:.47;cursor:default;box-shadow:none}
+.gd-root .mq :is(input.dg-in,select.dg-sel,textarea){min-height:42px;border-radius:10px;color:var(--ink);background:var(--paper);border:1px solid var(--line);font:400 16px Inter,sans-serif;max-width:100%;box-sizing:border-box;letter-spacing:0}
+.gd-root .mq :is(input,select,textarea):focus-visible{outline:2px solid #ff8319;outline-offset:1px}
+.gd-root .mq :is(input[type=checkbox],input[type=radio]){accent-color:#f7770a}
+.gd-root .mq .set-group,.gd-root .mq .set-foot{border-color:var(--line)}
+.gd-root .mq .set-group:first-child{border:0;padding-top:0;margin-top:0}
+.gd-root .mq .set-hint,.gd-root .mq p.set-ver{opacity:1;color:var(--muted);margin:10px 0 0;font-size:13px}
+.gd-root .mq .set-ver{letter-spacing:0}
+.gd-root .mq :is(.set-row,.sg-card,.sub-form-wrap,.plog,.set-code){background:var(--paper);border:1px solid var(--line);border-radius:12px}
+.gd-root .mq .set-item{border-radius:14px;min-height:72px;background:var(--paper);border:1px solid var(--line);padding:12px;gap:12px;color:var(--ink);font:400 14px Inter,sans-serif}
+.gd-root .mq .set-item-tx b{font:700 16px/1.4 Inter,sans-serif;letter-spacing:-.35px}
+.gd-root .mq .set-item-tx span{color:var(--muted);font:400 14px/1.4 Inter,sans-serif}
+.gd-root .mq :is(.set-item-ic,.mq-symbol,.mq-mark){display:grid;place-items:center;background:var(--light);color:var(--action);width:39px;height:39px;flex:none;border-radius:11px}
+.mq .set-item-ar{display:flex;align-items:center}
+.gd-root .mq .set-foot .dg,.gd-root .mq-field .btnrow .dg:last-child:not(.ghost){background:var(--ink);color:var(--paper)}
+.gd-root .mq .set-foot{margin-top:15px;padding-top:14px}
+.gd-root .mq .set-sec,.gd-root .mq .pbp-inn,.gd-root .mq .mq-group small{font:700 13px/1.3 Inter,sans-serif;letter-spacing:1.05px;text-transform:uppercase;color:var(--muted);display:block;margin:0 0 8px}
+.mq .mq-group+.mq-group{margin-top:17px}
+.gd-root .mq .u-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gd-root .mq .u-options .u-opt{border-radius:12px;display:flex;gap:10px;align-items:center;justify-content:flex-start;background:var(--paper);color:var(--ink);border:1px solid var(--line);min-height:52px;text-align:left;padding:8px 10px;font-size:15px;letter-spacing:-.32px;box-shadow:0 2px 4px #10234005}
+.gd-root .mq .mq-mark{font-size:13px;letter-spacing:-.4px;width:33px;height:32px;border-radius:9px}
+.gd-root .mq-play .mq-group:first-child .mq-mark{background:#dff5eb;color:#096647}
+.gd-root .mq-play .mq-group:nth-child(2) .mq-mark{background:#ffe7e9;color:#b22437}
+.gd-root .mq-more .mq-group:nth-child(2) button:last-child .mq-mark{background:#ffe7e9;color:#b22437}
+.gd-root .mq-runners .mq-group .u-options{grid-template-columns:1fr}
+.gd-root .mq-runners .u-opt:before{content:"";width:13px;height:13px;transform:rotate(45deg);border-radius:2px;background:#ff8116;flex:none;margin:0 7px}
+.gd-root .mq-runners .u-opt:disabled:before{background:var(--muted)}
+.gd-root .mq-runners p{margin:14px 0 0}
+.gd-root .mq-share .btnrow .dg:has(.mq-symbol){display:flex;align-items:center;gap:12px;text-align:left;background:var(--paper);color:var(--ink);border-color:var(--line);padding:9px 12px;font-size:15px}
+.gd-root .mq-share .dg .mq-symbol{width:34px;height:34px}
+.mq-share .dg small{margin-left:auto;letter-spacing:0;color:var(--muted);font-size:13px;font-weight:400}
+.gd-root .mq-share .mq-body>p:first-child{font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.gd-root .mq .sg-head,.gd-root .mq .pbp-tap,.gd-root .mq .roster-load,.gd-root .mq button.sub-row{font:700 15px/1.4 Inter,sans-serif;color:var(--ink);min-height:46px;letter-spacing:0}
+.gd-root .mq .sg-card.open{border-color:#fd7500}
+.gd-root .mq .sg-more{width:40px;height:40px;background:var(--soft);color:var(--ink)}
+.gd-root .mq .sg-head{padding-right:54px}
+.gd-root .mq :is(.sg-meta,.pbp-seq,.roster-n){font-size:13px;color:var(--muted);letter-spacing:0}
+.gd-root .mq .sg-acts{background:var(--soft);border-radius:0 0 12px 12px}
+.gd-root .mq .pbp-list{max-height:none;overflow:visible;background:transparent}
+.gd-root .mq .pbp-inn{margin:16px 0 8px}
+.gd-root .mq :is(.pbp-tap,button.sub-row){background:var(--paper);padding:10px;border-radius:10px;border:1px solid var(--line)}
+.gd-root .mq .pbp-text{font-weight:400;color:var(--ink)}
+.gd-root .mq button.sub-row.sel{color:var(--ink);background:var(--light);border-color:#fd7500}
+.gd-root .mq .plog-row:is(.head,.total){background:var(--soft);font-weight:bold}
+.gd-root .mq .plog-stats{font:700 12px/1.4 Inter,sans-serif;grid-template-columns:repeat(8,minmax(22px,1fr))}
+.gd-root .mq .plog-row.head .plog-stats span{font-size:12px}
+.gd-root .mq :is(.plog-row,.plog-row.cur){padding:10px 8px}
+.gd-root .mq .plog-row.cur{background:var(--light)}
+.gd-root .mq .plog .pn-wrap input{min-height:35px}
+.gd-root :is(.mq-pitch,.mq-lineup,.mq-situations) .mq-body>.btnrow:first-child .dg:not(.ghost){background:#10284c;color:#fff;border-color:#10284c}
+.gd-root .mq-field .mq-body>div:has(>button.outb) button.outb{background:var(--paper);border-color:var(--line);color:var(--ink);font-size:18px;min-height:59px}
+.gd-root .mq-field button.outb span{color:var(--action);opacity:1!important}
+.gd-root .mq-new .mq-body>p{border-left:3px solid #fd7500;background:var(--paper);border-radius:3px 10px 10px 3px;padding:12px}
+.gd-root dialog.sp-dialog{--pad:18px;padding:0 var(--pad) var(--pad);background:var(--paper);overflow:auto}
+.gd-root .sp-head{margin:0 calc(-1 * var(--pad)) 14px;position:sticky;top:0;z-index:6}
+.gd-root .sp-dialog .sp-choice{background:var(--soft);color:var(--ink)}
+@media(hover:hover){
+ .gd-root .mq :is(.dg,.u-opt,.set-item,.sg-act,.pbp-tap,.sub-row):enabled:hover,.gd-root .sp-dialog .sp-choice:hover{border-color:#ff8116;box-shadow:0 0 0 1px #fd750040}
+ .mq-head button:hover{background:#ffffff26}
+}
+@media(max-width:580px){
+ .gd-root dialog.mq[open],.gd-root dialog.sp-dialog[open]{--pad:16px;inset:auto 0 0;margin:0;width:100%;max-width:none;border-radius:22px 22px 0 0;max-height:94vh;max-height:calc(100dvh - max(12px,env(safe-area-inset-top)))}
+ .gd-root .mq-body,.gd-root dialog.sp-dialog[open]{padding-bottom:calc(var(--pad) + env(safe-area-inset-bottom))}
+ .mq-head,.gd-root .sp-head{gap:11px;padding-block:14px}
+ .gd-root .mq .mq-title,.gd-root .sp-head h3{font-size:20px}
+ .gd-root .mq .u-options .u-opt{padding:8px;gap:8px;font-size:14px}
+ .mq .mq-group+.mq-group{margin-top:14px}
+ .gd-root .mq .mq-mark{width:30px;height:30px;font-size:12px}
+ .gd-root .mq-pitch .plog-row{grid-template-columns:minmax(0,1fr);gap:4px}
+ .gd-root .mq-pitch .plog-stats{grid-template-columns:repeat(8,1fr);text-align:center;font-size:13px}
+ .gd-root .mq-pitch .plog-name{max-width:none}
+}
+@media(max-width:420px){
+ .gd-root .mq-pitch .plog-row{grid-template-columns:minmax(0,1fr)}
+ .gd-root .mq-pitch .plog-row.head .plog-name{display:none}
+ .gd-root .mq-pitch .plog-name.done{font-weight:700;font-size:13px}
+}
+@media(max-width:360px){
+ .gd-root dialog.mq[open],.gd-root dialog.sp-dialog[open]{--pad:12px}
+ .gd-root .mq .u-options .u-opt{gap:6px;padding:7px;font-size:14px}
+ .gd-root .mq .mq-mark{width:27px;height:29px}
+ .gd-root .mq-share .btnrow .dg:has(.mq-symbol){gap:7px;font-size:14px;padding-inline:8px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .gd-root dialog:is(.mq,.sp-dialog)[open]{animation:mq-enter .15s ease-out}
+ @keyframes mq-enter{from{opacity:.4;transform:translateY(10px)}to{opacity:1;transform:none}}
+}
+/* Compact section selectors use the same active state throughout. */
+.gd-root .th .th-tabs,.gd-root .gs :is(.gs-mobile-tabs,.gs-team-tabs),.gd-root .u-tabs>div{background:var(--soft);border:1px solid var(--line);padding:4px;gap:3px;border-radius:14px}
+.gd-root .th .th-tabs,.gd-root .gs .gs-team-tabs{margin:12px 12px 0}
+.gd-root .th .th-tabs button,.gd-root .gs :is(.gs-mobile-tabs,.gs-team-tabs) button,.gd-root .u-tabs>div .u-btn{min-height:44px;border-radius:10px;line-height:1.25;font-weight:700}
+.gd-root :is(.th-tabs,.gs-mobile-tabs,.gs-team-tabs) button[aria-pressed=true],.gd-root .u-tabs>div .u-btn.sel{background:#10284c;color:#fff;box-shadow:0 2px 5px #04133024}
+.gd-root :is(.th-tabs,.gs-mobile-tabs,.gs-team-tabs) button[aria-pressed=true] svg,.gd-root .u-tabs>div .u-btn.sel svg{color:#ffa433}
+.gd-root :is(.th-tabs,.gs-mobile-tabs,.gs-team-tabs) button[aria-pressed=true]:after,.gd-root .u-tabs>div .u-btn.sel:after{display:none}
+.gd-root .u-tabs{height:auto;padding:10px 14px;gap:8px}
+.gd-root .u-tabs>div .u-btn{padding:0 12px}
+.gd-root .u-tabs>.u-link{border:1px solid var(--line);padding:0 10px;border-radius:10px;min-height:42px}
+.gd-root .u-tabs>div{align-self:auto}
+.gd-root .u-tools .u-btn{color:var(--ink);border-radius:12px}
+.gd-root .u-tools svg{color:var(--action)}
+.gd-root .gs :is(.gs-files,.gs-bat-tools) .gs-tool{color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px}
+.gd-root .gs :is(.gs-files,.gs-bat-tools) .gs-tool svg{color:var(--action)}
+@media(max-width:760px){
+ .gd-root .th .th-tabs{margin:9px 8px 0}
+ .gd-root .th-tabs .u-btn{flex-direction:column;gap:4px;font-size:13px;min-height:52px;padding:4px 1px}
+ .gd-root .th-tabs .u-btn svg{display:block}
+ .gd-root .u-tabs{padding:9px 8px;gap:5px;flex-wrap:wrap}
+ .gd-root .u-tabs>div{flex:1}
+ .gd-root .u-tabs>div .u-btn{padding:0 5px;flex:1;white-space:nowrap;letter-spacing:-.35px}
+ .gd-root .u-tabs>.u-link{padding:0 5px}
+}
+@media(max-width:375px){.gd-root .u-tabs>div{flex-basis:100%}.gd-root .u-tabs>.u-link{flex:1;min-height:38px}}
+.gd-root dialog.modal.sp-dialog[open]{padding-top:0;padding-inline:var(--pad);background:var(--paper);overflow:auto}
+.gd-root .mq .theme-swatches{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:8px 3px}
+.gd-root .mq .swatch,.gd-root .mq .swatch-custom{box-sizing:border-box;cursor:pointer;padding:0;width:40px;height:40px;border-radius:50%;border:3px solid var(--paper);box-shadow:0 0 0 1px var(--line)}
+.gd-root .mq .swatch.sel{box-shadow:0 0 0 2px var(--ink)}
+.gd-root .mq .swatch-custom{border-radius:10px;background:var(--paper);padding:1px}
+.gd-root .mq :is(.logo-btn,.logo-rm){display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:4px 10px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font:700 14px Inter,sans-serif;cursor:pointer}
+.gd-root .mq .logo-btn img{width:46px;height:38px;object-fit:contain}
+.gd-root .mq .mq-label{display:inline-flex;align-items:center;gap:9px;vertical-align:middle;text-align:left}
+.mq-label svg{flex:none;color:var(--action)}
+.dg.hit .mq-label svg,.sg-act.danger .mq-label svg{color:inherit}
+.gd-root .mq-games .dg:has(.mq-label),.gd-root .mq-settings .dg.ghost:has(.mq-label){background:var(--paper);color:var(--ink)}
+.gd-root .mq .sg-act{min-height:44px;font-weight:600}
+.gd-root .mq-games .mq-body>.btnrow:has(.mq-label) button{text-align:left}
+.gd-root .mq :is(.uer-row,.limithint,.sub-hint,.togglerow,.set-code,.sit-sec,.sit-lbl){font-family:Inter,sans-serif;letter-spacing:0}
+.gd-root .mq-body .uer-row{font-size:14px}
+.gd-root .mq-body .uer-row button.dg{padding:6px;min-width:38px;min-height:38px}
+.gd-root .mq .mq-body p[style*="font-size: 11px"]{font-size:13px!important}
+.gd-root :is(.mq-schedule,.mq-result,.mq-bulk,.mq-tag,.mq-games) .limitrow{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.gd-root .mq .limitrow :is(input,select){width:100%;min-width:0;text-overflow:ellipsis}
+.gd-root .mq-schedule .mq-body>.limitrow:has(.limithint),.gd-root .mq-tag .limitrow:has(.limithint),.gd-root .mq-bulk .limitrow:has(.limithint){display:flex;flex-wrap:wrap;gap:5px;padding:4px 0 7px}
+.gd-root .mq-schedule .mq-body>.limitrow label.dg{padding:11px 16px!important}
+.gd-root .mq-schedule .mq-body>.limitrow .limithint,.gd-root .mq-tag .limithint,.gd-root .mq-bulk .limithint{font-size:13px}
+.gd-root .mq-schedule .mq-body>div:has(>div input[aria-label="Game number"]){background:var(--paper)}
+.gd-root .mq-schedule .limitrow:has(>input[placeholder="Field"]){display:flex;flex-wrap:wrap}
+.gd-root .mq-schedule .limitrow>input[placeholder="Field"]{flex:1 1 130px}
+.gd-root .mq-schedule .limitrow>select[aria-label="Stage"]{flex:1 1 125px}
+.gd-root .mq-result .limitrow:has(input[placeholder="R"]){grid-template-columns:minmax(0,1fr) 70px}
+.gd-root .mq-result .limitrow:has(input[placeholder="Gm #"]){grid-template-columns:72px minmax(0,1fr)}
+.gd-root .mq .limitrow:has(input[type=date]){grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)}
+.gd-root .mq :is(input[type=date],input[type=time]){padding-inline:5px}
+.gd-root .mq :is(.togglerow,.set-row){cursor:pointer;min-height:42px}
+.gd-root .mq-body .rm{min-width:35px;min-height:36px}
+@media(max-width:440px){
+ .gd-root .mq-schedule .limitrow:has(>input[placeholder="Visitor"]){grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr)!important}
+ .gd-root .mq-schedule .limitrow>input[placeholder="Gm #"]{grid-column:1/-1}
+ .gd-root .mq-schedule .limitrow:has(>input[placeholder="Visitor"]) .dg{min-height:42px}
+}
+@media(max-width:360px){
+ .gd-root .mq .limitrow:has(input[type=date]){grid-template-columns:minmax(0,1fr)}
+ .gd-root .mq-games .mq-label{gap:6px;font-size:13px}
+ .gd-root .mq-games .btnrow:has(.mq-label) .dg{padding-inline:6px}
+}
+.gd-root .mq-body textarea{display:block;width:100%;resize:vertical;padding:12px;min-height:130px;line-height:1.45}
+.gd-root .mq-body .season-controls select{min-width:0}
+.gd-root .mq-body :is(.sg-head,.sg-score,.set-hint){overflow-wrap:anywhere}
+.gd-root .mq-body .mq-label svg{width:18px;height:18px}
+.gd-root .mq .outb .mq-label svg{color:inherit}
+.gd-root .mq-body .sub-form input{background:var(--paper)}
+.gd-root .mq-field .mq-sequence{color:var(--action);background:var(--light);font:700 22px/1.35 Inter,sans-serif;text-align:center;border-radius:10px;margin-bottom:12px;padding:8px;overflow-wrap:anywhere}
+.gd-root .mq-field .mq-sequence:empty{display:none}
+.gd-root .mq-body button:focus-visible{outline-offset:-2px}
+@media(max-width:440px){
+ .gd-root .mq-result .limitrow:has(input[aria-label="Pitcher name"]){grid-template-columns:minmax(0,1fr) 64px!important;border:1px solid var(--line);padding:10px;border-radius:12px}
+ .gd-root .mq-result .limitrow:has(input[aria-label="Pitcher name"]) select{grid-column:1/-1}
+ .gd-root .mq-body .sub-form input[placeholder="#"]{flex:0 0 50px}
+ .gd-root .mq-body .sub-form input[placeholder="Pos"]{flex:0 0 60px}
+}

@@ -70,3 +70,15 @@ body[class^=gd-] :is(.g,.card,.tcard,.trec,table.stand){background:#fff;color:va
 .gd-spectate .same-field .strip{padding:12px 14px}
 }
 @media(max-height:520px){.gd-spectate .fan-score,.gd-spectate .sticky{position:static}}
+
+/* Shared navigation for live games and public event pages. */
+.gd-hub .top .tabs,.gd-spectate .stabs{display:flex;align-items:stretch;padding:4px;gap:4px;border-radius:14px}
+.gd-hub .top .tabs{background:#ffffff10;border:1px solid #ffffff1f}
+.gd-hub .top .tabs button,.gd-spectate .stabs button{min-width:0;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;font:700 14px/1.25 Inter,sans-serif;letter-spacing:-.25px;padding:6px 3px;min-height:44px;border:0;border-radius:10px}
+.gd-spectate .stabs button.on{background:#10284c;color:#fff;box-shadow:0 2px 4px #04133025}
+.gd-hub .top .tabs button.on{background:#fd8215;color:#041330}
+.gd-spectate .stabs button.on svg{color:#ffa331}
+.gd-hub .tabs button:focus-visible,.gd-spectate .stabs button:focus-visible{outline:2px solid #ff820a}
+@media(max-width:460px){
+ .gd-hub .top .tabs button,.gd-spectate .stabs button{font-size:13px;gap:4px;flex-direction:column;min-height:51px}
+}

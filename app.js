@@ -1381,6 +1381,10 @@ const CONTACT = {
 };
 const SPRAY_ZONES=[[1,400,256],[2,400,329],[3,538,236],[4,480,167],[5,262,236],[6,320,167],[7,193,125],[8,400,71],[9,607,125]];
 const GD_PATHS={
+ tools:'M15 3a6 6 0 0 0-7 8L2.8 16.4a3.3 3.3 0 0 0 4.8 4.7l5.3-5.4A6 6 0 0 0 21 8l-4 4-4.5-4.5 4-4Z',
+ cloud:'M6 18a5 5 0 0 1-1-10 7.3 7.3 0 0 1 14 1 4.6 4.6 0 0 1-1 9M12 21V11m-4 4 4-4 4 4',
+ image:'M3 4h18v16H3zM3 17l5-5 4 4 4-6 5 6M10 9a1 1 0 1 1-2 0 1 1 0 1 1 2 0',
+
  next:'M9 5l7 7-7 7',
  bars:'M4 20V10h3v10zm7 0V4h3v16zm7 0V7h3v13z',
  cup:'M6 3h12v5c0 9-12 9-12 0zM6 5H2q0 6 6 6m10-6h4q0 6-6 6M12 15v5m-5 1h10',
@@ -1408,6 +1412,62 @@ const GD_PATHS={
  check:'M3 13l6 6L21 5',book:'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
  clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',tune:'M3 7h3m4 0h11M3 17h11m4 0h3M6 4h4v6H6zM14 14h4v6h-4z'
 };
+
+// Menus use the browser's dialog stack so only the front sheet receives focus.
+function menuIcon(name, size=21) {
+    return React.createElement("svg",{width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:name==="dots"?4:1.85,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true},
+        React.createElement("path",{d:GD_PATHS[name]}));
+}
+function MenuSheet({kind,section,icon,title,dismiss,back,children,wide=""}) {
+    const h=React.createElement, modal=useRef(null), body=useRef(null), outside=useRef(false);
+    useLayoutEffect(()=>{
+        const el=modal.current;
+        el.showModal();
+        return ()=>el.close();
+    },[]);
+    useLayoutEffect(()=>{
+        body.current.scrollTop=0;
+        if(kind==="settings")modal.current.querySelector(".mq-title").focus({preventScroll:true});
+    },[kind,back!=null]);
+    const offCard=e=>{
+        if(e.target!==e.currentTarget)return false;
+        const r=e.currentTarget.getBoundingClientRect();
+        return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;
+    };
+    return h("dialog",{className:"modal mq mq-"+kind+" "+wide,ref:modal,"aria-labelledby":"mq-"+kind,
+        onCancel:e=>{e.preventDefault();e.stopPropagation();(back||dismiss)()},
+        onPointerDown:e=>{outside.current=offCard(e)},
+        onClick:e=>{e.stopPropagation();if(outside.current&&offCard(e))dismiss();outside.current=false}},
+        h("div",{className:"mq-head"},
+            back?h("button",{type:"button",className:"mq-back",onClick:back,"aria-label":"Back to settings"},menuIcon("back",24)):
+                h("span",{className:"mq-emblem"},menuIcon(icon,24)),
+            h("div",{className:"mq-heading"},h("div",{className:"mq-kicker"},section),
+                h("h3",{id:"mq-"+kind,tabIndex:-1,className:"mq-title"},title)),
+            h("button",{type:"button",className:"mq-dismiss",onClick:dismiss,"aria-label":"Close"},menuIcon("close",19))),
+        h("div",{className:"mq-body",ref:body},children));
+}
+
+const scoreChoices = {
+    "Single":"1B","Double":"2B","Triple":"3B","Home run":"HR",
+    "Groundout":"GO","Flyout":"FO","Lineout":"LO","Pop up":"PO","Strikeout":"K","Double play":"DP",
+    "Fielder’s choice":"FC","Sacrifice":"SAC","Error":"E","Foul tip":"FT","Hit by pitch":"HBP","Intentional walk":"IBB"
+};
+const gameTools = {
+    "Add run":"plus","Remove run":"minus","Edit lineup":"list","Pitcher options":"ball","Other plays":"dots",
+    "End half":"swap","Call it final":"flag","Pitch count sheet":"book","Share & export":"upload"
+};
+function optionGlyph(title) {
+    const code=scoreChoices[title], tool=gameTools[title];
+    if(!code&&!tool)return null;
+    return React.createElement("span",{className:"mq-mark","aria-hidden":true},code||menuIcon(tool,18));
+}
+function menuLabel(icon,text) {
+    return React.createElement("span",{className:"mq-label"},menuIcon(icon,18),text);
+}
+function exportItem(icon,title,format) {
+    const h=React.createElement;
+    return h(React.Fragment,null,h("span",{className:"mq-symbol"},menuIcon(icon)),h("span",null,title),h("small",null,format));
+}
 
 function DugoutScorecard() {
     const [licensed, setLicensed] = useState(() => !!loadActivation());
@@ -8049,7 +8109,7 @@ function DugoutScorecard() {
     const [gdNight, gdSetNight] = useState(()=>{try{return localStorage.getItem("dugoutiq-night-v1")==="1"}catch{return false}});
     useEffect(()=>{document.documentElement.dataset.mode=gdNight?"night":"day";try{localStorage.setItem("dugoutiq-night-v1",gdNight?"1":"0")}catch{}},[gdNight]);
     useEffect(()=>{gdSetMenu(""); gdSetTab(0);gdSetLarge(false)},[phase,game?.id]);
-    useEffect(()=>{if(!gdMenu)return; const close=e=>{if(e.key==="Escape")gdSetMenu("")};window.addEventListener("keydown",close);return ()=>window.removeEventListener("keydown",close)},[gdMenu]);
+    useEffect(()=>{if(gdMenu!=="fans")return; const close=e=>{if(e.key==="Escape")gdSetMenu("")};window.addEventListener("keydown",close);return ()=>window.removeEventListener("keydown",close)},[gdMenu]);
     const gdEl=React.createElement;
     const gdIcon=(name,size=19)=>gdEl("svg",{width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:name==="dots"?4:1.9,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true},gdEl("path",{d:GD_PATHS[name]}));
     // Two-tone section icons. Keep roster, sharing and field tools independent.
@@ -8510,7 +8570,7 @@ function DugoutScorecard() {
             if(choose){dismissHit();gdSetMenu("play")}
             else update({kind:null,point:null,hint:""});
         };
-        const header=h("div",{className:"sp-head"},
+        const header=h("div",{className:"sp-head"},h("span",{className:"mq-emblem"},ic(choose?"bat":"spray",24)),
             h("div",null,h("div",{className:"sp-caption"},review?"Game report":hit+" · "+numLabel(batter.name,batter.num)),
                 h("h3",{tabIndex:-1,id:"sp-title"},choose?"Hit type":"Spray chart")),
             btn("",dismissHit,"u-icon","close",false,review?"Close spray chart":"Cancel hit"));
@@ -8642,12 +8702,13 @@ function DugoutScorecard() {
         if(gdMenu==="fans")return h("dialog",{className:"u-fan-panel",ref:fanPanel,"aria-label":"Live Gameday",onCancel:e=>{e.preventDefault();gdSetMenu("")}},
             h("div",{className:"u-fan-bar"},b("Back to Scorekeeper",()=>gdSetMenu(""),"u-btn-return","scorecard"),b(liveCode?"Live link":"Share live",()=>{gdSetMenu("");if(liveCode)setLiveOpen(true);else gdSetMenu("broadcast")},"u-primary")),
             h("iframe",{ref:fanFrame,title:"Live Gameday scoreboard",src:"spectate.html#coach",onLoad:sendFanView,allowFullScreen:true}));
-        if(gdMenu==="broadcast")return h("div",{className:"modal-back",onClick:()=>gdSetMenu("")},h("div",{className:"modal u-dialog",role:"dialog","aria-modal":true,onClick:e=>e.stopPropagation()},h("div",{className:"u-row"},h("h3",null,"Live Gameday"),b("",()=>gdSetMenu(""),"u-icon","close",false,"Close")),h("p",null,"Starting a live link sends game updates to the spectator page. Anyone with the link can follow the play-by-play. Check your team’s name display settings first."),h("div",{className:"u-options"},b("Start live link",()=>{gdSetMenu("");startLive()},"u-primary"),b("Cancel",()=>gdSetMenu(""),"u-soft"))));
-        const entry=(title,fn,disabled=false,cls="")=>h("button",{key:title,className:"u-btn u-opt "+cls,disabled,onClick:()=>{gdSetMenu("");fn()}},title);
+        if(gdMenu==="broadcast")return h(MenuSheet,{kind:"broadcast",section:"Sharing",icon:"fan",title:"Live Gameday",dismiss:()=>gdSetMenu("")},h("div",{className:"u-dialog"},h("p",null,"Starting a live link sends game updates to the spectator page. Anyone with the link can follow the play-by-play. Check your team’s name display settings first."),h("div",{className:"u-options"},b("Start live link",()=>{gdSetMenu("");startLive()},"u-primary"),b("Cancel",()=>gdSetMenu(""),"u-soft"))));
+        const entry=(title,fn,disabled=false,cls="")=>h("button",{key:title,className:"u-btn u-opt "+cls,disabled,onClick:()=>{gdSetMenu("");fn()}},optionGlyph(title),h("span",null,title));
         const occupied=game.bases.first||game.bases.second||game.bases.third;
-        const group=(title,...buttons)=>h("section",null,h("small",null,title),h("div",{className:"u-options"},...buttons));
-        return h("div",{className:"modal-back",onClick:()=>gdSetMenu("")},h("div",{className:"modal u-dialog",role:"dialog","aria-modal":true,onClick:e=>e.stopPropagation()},
-          h("div",{className:"u-row"},h("h3",null,({play:"Ball in play",more:"More actions",runners:"Manage runners"})[gdMenu]),b("",()=>gdSetMenu(""),"u-icon","close",false,"Close")),
+        const group=(title,...buttons)=>h("section",{className:"mq-group"},h("small",null,title),h("div",{className:"u-options"},...buttons));
+        return h(MenuSheet,{kind:gdMenu,section:"Scorekeeper",icon:({play:"bat",more:"dots",runners:"diamond"})[gdMenu],
+          title:({play:"Ball in play",more:"More actions",runners:"Manage runners"})[gdMenu],dismiss:()=>gdSetMenu("")},
+          h("div",{className:"u-dialog"},
           gdMenu==="play"?h(React.Fragment,null,
             group("Hits",entry("Single",()=>openHitDraft(1)),entry("Double",()=>openHitDraft(2)),entry("Triple",()=>openHitDraft(3)),entry("Home run",()=>setHrMenu(true))),
             group("Outs",entry("Groundout",()=>openFieldPick("groundout",false)),entry("Flyout",()=>openFieldPick("flyout",false)),entry("Pop up",()=>setPopMenu(true)),entry("Lineout",()=>openFieldPick("lineout",false)),entry("Strikeout",()=>playOut("strikeout",true)),entry("Double play",()=>setDpMenu(true),game.outs>=2||!occupied)),
@@ -9723,9 +9784,8 @@ function DugoutScorecard() {
             inHub && gdTeamHub(),
             inSetup && gdSetup(),
             licensed && phase === "game" && game && gdScorer(),
-            pbpOpen && game && (React.createElement("div", { className: "modal-back", onClick: () => { setPbpOpen(false); setPbpEdit(null); } },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Play-by-play"),
+            pbpOpen && game && (React.createElement(MenuSheet, {kind:"plays",section:"Scorekeeper",icon:"list",title:"Play-by-play",dismiss:() => { setPbpOpen(false); setPbpEdit(null); }},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Tap a play to fix its wording. This edits the description only \u2014 it won\u2019t change stats or the score (use Undo for that)."),
                     React.createElement("div", { className: "pbp-list" }, (() => {
                         const rows = [];
@@ -9755,9 +9815,8 @@ function DugoutScorecard() {
                     })()),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg ghost", onClick: () => { setPbpOpen(false); setPbpEdit(null); } }, "Close"))))),
-            gamesOpen && (React.createElement("div", { className: "modal-back", onClick: () => setGamesOpen(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Saved games"),
+            gamesOpen && (React.createElement(MenuSheet, {kind:"games",section:"Game library",icon:"book",title:"Saved games",dismiss:() => setGamesOpen(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Games are saved here automatically when you tap \u201CCall it final.\u201D Tap one to reopen and re-share its box score."),
                     React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 10 }, onClick: () => setResultForm({
                             awayName: "", homeName: "", awayRuns: "", homeRuns: "",
@@ -9767,12 +9826,12 @@ function DugoutScorecard() {
                             division: division || "",
                             pitchers: [{ side: "away", name: "", pitches: "" }, { side: "home", name: "", pitches: "" }],
                             share: !!(eventName || "").trim(),
-                        }) }, "\u002B Add a result (game you didn\u2019t score)"),
+                        }) }, menuLabel("plus","Add a result")),
                     React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 10 } },
-                        React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("season"); setSchedOpen(true); } }, "\u26BE Season schedule"),
-                        React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("tournament"); setSchedOpen(true); } }, "\uD83C\uDFC6 Tournament schedule")),
-                    React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 10 }, onClick: loadHubList }, "\uD83D\uDCE1 What\u2019s on the games hub"),
-                    React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 10 }, onClick: restoreFromHub }, "\u2B07 Restore missing games from the hub"),
+                        React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("season"); setSchedOpen(true); } }, menuLabel("calendar","Season schedule")),
+                        React.createElement("button", { className: "dg ghost", onClick: () => { setSchedMode("tournament"); setSchedOpen(true); } }, menuLabel("cup","Tournament schedule"))),
+                    React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 10 }, onClick: loadHubList }, menuLabel("fan","What\u2019s on the games hub")),
+                    React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 10 }, onClick: restoreFromHub }, menuLabel("download","Restore missing games from the hub")),
                     React.createElement("div", { style: { border: "1px solid var(--line)", borderRadius: 12, padding: 11, marginBottom: 10 } },
                         React.createElement("div", { className: "sit-sec" }, "Your hub"),
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 12, lineHeight: 1.45, margin: "0 0 8px" } },
@@ -9798,7 +9857,7 @@ function DugoutScorecard() {
                                     + `Nothing has changed \u2014 this is groundwork for the new layout.`);
                             }
                             catch (_a) { }
-                        } }, "\uD83C\uDFDF Clubs found (preview)"),
+                        } }, menuLabel("team","Clubs found (preview)")),
                     hubList && React.createElement("div", { style: { border: "1px solid var(--line)", borderRadius: 12, padding: 10, marginBottom: 10 } },
                         React.createElement("div", { className: "sit-sec" }, "Listed on the hub"),
                         hubList.loading
@@ -9889,22 +9948,22 @@ function DugoutScorecard() {
                                         gm.resultOnly ? " \u00b7 result only" : (gm.fromHub ? " \u00b7 from hub" : ""),
                                         gm.liveCode ? " \u00b7 on hub" : "")),
                                 // everything else behind one control
-                                React.createElement("button", { className: "sg-more", onClick: () => setRowMenu(open ? null : gm.id), "aria-label": "More actions" }, open ? "\u2715" : "\u22EF"),
+                                React.createElement("button", { className: "sg-more", onClick: () => setRowMenu(open ? null : gm.id), "aria-expanded": open, "aria-label": "More actions" }, open ? "\u2715" : "\u22EF"),
                                 open && React.createElement("div", { className: "sg-acts" },
                                     editDate && editDate.id === gm.id
                                         ? React.createElement("div", { className: "sg-inline" },
                                             React.createElement("input", { className: "dg-in", type: "date", value: editDate.date, onChange: (e) => setEditDate({ id: gm.id, date: e.target.value }), "aria-label": "Game date" }),
                                             React.createElement("button", { className: "dg hit", onClick: () => setGameDateFor(gm.id, editDate.date) }, "Save"),
                                             React.createElement("button", { className: "dg ghost", onClick: () => setEditDate(null) }, "Cancel"))
-                                        : React.createElement("button", { className: "sg-act", onClick: () => setEditDate({ id: gm.id, date: (gm.date || new Date(gm.savedAt).toISOString().slice(0, 10)) }) }, "\uD83D\uDCC5 Change the date"),
+                                        : React.createElement("button", { className: "sg-act", onClick: () => setEditDate({ id: gm.id, date: (gm.date || new Date(gm.savedAt).toISOString().slice(0, 10)) }) }, menuLabel("calendar","Change the date")),
                                     fixScore && fixScore.id === gm.id
                                         ? React.createElement("div", { className: "sg-inline" },
                                             React.createElement("input", { className: "dg-in", type: "number", inputMode: "numeric", value: fixScore.a, onChange: (e) => setFixScore(Object.assign({}, fixScore, { a: e.target.value })), "aria-label": "Visiting runs" }),
                                             React.createElement("input", { className: "dg-in", type: "number", inputMode: "numeric", value: fixScore.h, onChange: (e) => setFixScore(Object.assign({}, fixScore, { h: e.target.value })), "aria-label": "Home runs" }),
                                             React.createElement("button", { className: "dg hit", onClick: () => fixSavedScore(gm, fixScore.a, fixScore.h) }, "Save"),
                                             React.createElement("button", { className: "dg ghost", onClick: () => setFixScore(null) }, "Cancel"))
-                                        : React.createElement("button", { className: "sg-act", onClick: () => setFixScore({ id: gm.id, a: String(gm.awayRuns), h: String(gm.homeRuns) }) }, "\u00B1 Correct the score"),
-                                    React.createElement("button", { className: "sg-act", onClick: () => setRetag({ id: gm.id, ev: gm.eventName || "", type: gm.gameType || "season", stage: gm.stage || "", gnum: gm.gnum || "" }) }, "\uD83C\uDFF7 Change event or type"),
+                                        : React.createElement("button", { className: "sg-act", onClick: () => setFixScore({ id: gm.id, a: String(gm.awayRuns), h: String(gm.homeRuns) }) }, menuLabel("edit","Correct the score")),
+                                    React.createElement("button", { className: "sg-act", onClick: () => setRetag({ id: gm.id, ev: gm.eventName || "", type: gm.gameType || "season", stage: gm.stage || "", gnum: gm.gnum || "" }) }, menuLabel("flag","Change event or type")),
                                     (gm.resultOnly || gm.fromHub) && React.createElement("button", { className: "sg-act", onClick: () => setResultForm({
                                             id: gm.id, code: gm.liveCode || "",
                                             awayName: gm.away.name, homeName: gm.home.name,
@@ -9921,12 +9980,12 @@ function DugoutScorecard() {
                                                 return out.length ? out : [{ side: "away", name: "", pitches: "" }, { side: "home", name: "", pitches: "" }];
                                             })(),
                                             share: !!gm.liveCode,
-                                        }) }, "\u270E Edit the details"),
-                                    hasBox && React.createElement("button", { className: "sg-act", onClick: () => openReplay(gm) }, "\u25B6 Replay pitch by pitch"),
-                                    !gm.resultOnly && React.createElement("button", { className: "sg-act", onClick: () => publishSavedGameSmart(gm, (c) => { if (c) { const a = teamCrest(gm.away.name, true), h = teamCrest(gm.home.name, true); alert(`Posted to the games hub.\n\n${gm.away.name}: ${a.logo ? "crest sent" : "no crest found"}\n${gm.home.name}: ${h.logo ? "crest sent" : "no crest found"}`); } }) }, gm.liveCode ? "\u21BB Update on the hub" : "\u2191 Post to the hub"),
-                                    gm.liveCode && !gm.resultOnly && React.createElement("button", { className: "sg-act", onClick: () => repairFromHub(gm) }, "\u2695 Repair from the relay copy"),
-                                    gm.liveCode && React.createElement("button", { className: "sg-act", onClick: () => { if (unlistSavedGame(gm)) alert("Removed from the games hub."); } }, "\u2298 Take off the hub"),
-                                    React.createElement("button", { className: "sg-act danger", onClick: () => deleteGame(gm.id) }, "\uD83D\uDDD1 Delete this game"))));
+                                        }) }, menuLabel("edit","Edit the details")),
+                                    hasBox && React.createElement("button", { className: "sg-act", onClick: () => openReplay(gm) }, menuLabel("clock","Replay pitch by pitch")),
+                                    !gm.resultOnly && React.createElement("button", { className: "sg-act", onClick: () => publishSavedGameSmart(gm, (c) => { if (c) { const a = teamCrest(gm.away.name, true), h = teamCrest(gm.home.name, true); alert(`Posted to the games hub.\n\n${gm.away.name}: ${a.logo ? "crest sent" : "no crest found"}\n${gm.home.name}: ${h.logo ? "crest sent" : "no crest found"}`); } }) }, gm.liveCode ? menuLabel("swap","Update on the hub") : menuLabel("upload","Post to the hub")),
+                                    gm.liveCode && !gm.resultOnly && React.createElement("button", { className: "sg-act", onClick: () => repairFromHub(gm) }, menuLabel("tools","Repair from the relay copy")),
+                                    gm.liveCode && React.createElement("button", { className: "sg-act", onClick: () => { if (unlistSavedGame(gm)) alert("Removed from the games hub."); } }, menuLabel("minus","Take off the hub")),
+                                    React.createElement("button", { className: "sg-act danger", onClick: () => deleteGame(gm.id) }, menuLabel("close","Delete this game")))));
                         })),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg ghost", onClick: () => setGamesOpen(false) }, "Close"))))),
@@ -9934,9 +9993,8 @@ function DugoutScorecard() {
                 const st = replay.steps[Math.min(replayIdx, replay.steps.length - 1)] || {};
                 const tm = replay.teams || {};
                 const last = replay.steps.length - 1;
-                return (React.createElement("div", { className: "modal-back", onClick: replayClose },
-                    React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, "Replay"),
+                return (React.createElement(MenuSheet, {kind:"replay",section:"Game library",icon:"clock",title:"Replay",dismiss:replayClose},
+                    React.createElement(React.Fragment, null,
                         React.createElement("div", { className: "rp-score" },
                             React.createElement("span", { className: "rp-tm" }, (tm.away && tm.away.name) || "Away"),
                             React.createElement("b", { key: `a${replayIdx}`, className: st.scored ? "scored" : "" }, st.aR != null ? st.aR : "\u2013"),
@@ -10145,14 +10203,13 @@ function DugoutScorecard() {
                             React.createElement("div", { className: "rp-bar", style: { width: `${last ? (replayIdx / last) * 100 : 0}%` } })),
                         React.createElement("div", { className: "rp-count" }, `${replayIdx + 1} / ${replay.steps.length}`),
                         React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr 1fr", marginTop: 8 } },
-                            React.createElement("button", { className: "dg ghost", onClick: () => replayStep(-1), disabled: replayIdx <= 0 }, "\u25C0 Back"),
+                            React.createElement("button", { className: "dg ghost", onClick: () => replayStep(-1), disabled: replayIdx <= 0 }, menuLabel("back","Back")),
                             React.createElement("button", { className: "dg hit", onClick: () => (replayPlaying ? replayStop() : replayPlay()) }, replayPlaying ? "\u25A0 Pause" : "\u25B6 Play"),
                             React.createElement("button", { className: "dg ghost", onClick: () => replayStep(1), disabled: replayIdx >= last }, "Next \u25B6")),
                         React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr 1fr 1fr", marginTop: 6 } }, [["0.5\u00D7", 2], ["1\u00D7", 1], ["2\u00D7", 0.5], ["4\u00D7", 0.25]].map(([lbl, m]) => React.createElement("button", { key: lbl, className: `dg ${replaySpeed === m ? "" : "ghost"}`, onClick: () => setReplaySpeed(m) }, lbl))),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 8 }, onClick: replayClose }, "Close")))); })(),
-            teamPickSide && (React.createElement("div", { className: "modal-back", onClick: () => setTeamPickSide(null) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "My Teams"),
+            teamPickSide && (React.createElement(MenuSheet, {kind:"teams",section:"Game setup",icon:"team",title:"My Teams",dismiss:() => setTeamPickSide(null)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null,
                         "Load into the ",
                         teamPickSide === "away" ? "visiting" : "home",
@@ -10169,17 +10226,15 @@ function DugoutScorecard() {
                             React.createElement("button", { onClick: () => setConfirmRosterDel(null), style: { background: "transparent", color: "var(--powder)", border: "1px solid var(--line)", borderRadius: 6, padding: "5px 10px", fontSize: 13, cursor: "pointer" } }, "Keep"))) : (React.createElement("button", { className: "rm", onClick: () => setConfirmRosterDel(i), "aria-label": `Delete saved roster ${r.name}` }, "\u00D7")))))),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg ghost", onClick: () => setTeamPickSide(null) }, "Cancel"))))),
-            importOpen && (React.createElement("div", { className: "modal-back", onClick: () => setImportOpen(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Import lineups"),
+            importOpen && (React.createElement(MenuSheet, {kind:"import",section:"Game setup",icon:"download",title:"Import lineups",dismiss:() => setImportOpen(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Paste a lineup code from Export Lineups"),
                     React.createElement("textarea", { className: "dg-in import-box", value: importText, onChange: (e) => setImportText(e.target.value), placeholder: '{"dugoutiq":1,"away":{...},"home":{...}}', "aria-label": "Lineup code" }),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg hit", onClick: importLineups, disabled: !importText.trim() }, "Import"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setImportOpen(false) }, "Cancel"))))),
-            shareOpen && game && (React.createElement("div", { className: "modal-back", onClick: () => setShareOpen(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Share recap"),
+            shareOpen && game && (React.createElement(MenuSheet, {kind:"share",section:"Game reports",icon:"upload",title:"Share & export",dismiss:() => setShareOpen(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null,
                         teams.away.name,
                         " ",
@@ -10190,21 +10245,21 @@ function DugoutScorecard() {
                         totals("home"),
                         game.over ? " · Final" : " · Live"),
                     React.createElement("div", { className: "btnrow" },
-                        React.createElement("button", { className: "dg hit", onClick: shareImageRecap }, "\uD83D\uDDBC Score graphic (image)"),
-                        React.createElement("button", { className: "dg", onClick: shareBoxScore }, "\uD83D\uDCCA Box score (image)"),
+                        React.createElement("button", { className: "dg hit", onClick: shareImageRecap }, exportItem("image","Score graphic","Image")),
+                        React.createElement("button", { className: "dg", onClick: shareBoxScore }, exportItem("bars","Box score","Image")),
                         React.createElement("button", { className: "dg", onClick: () => {
                                 setShareOpen(false);
                                 setBookChoose(true);
-                            } }, "\uD83D\uDCD2 Scorebook page (classic)"),
+                            } }, exportItem("book","Scorebook page","Classic")),
                         React.createElement("button", { className: "dg", onClick: () => {
                                 setShareOpen(false);
                                 setSheetOpen(true);
-                            } }, "\uD83D\uDCCB Pitch count sheet (BNS)"),
-                        (eventName || "").trim() && React.createElement("button", { className: "dg", onClick: () => { setShareOpen(false); setTourneyOpen(true); } }, "\uD83C\uDFC6 Tournament arms"),
+                            } }, exportItem("list","Pitch count sheet","BNS")),
+                        (eventName || "").trim() && React.createElement("button", { className: "dg", onClick: () => { setShareOpen(false); setTourneyOpen(true); } }, exportItem("cup","Tournament arms","Pitching")),
                         React.createElement("button", { className: "dg", onClick: () => {
                                 setShareOpen(false);
                                 setLineupCardSide("choose");
-                            } }, "\uD83D\uDCDD Lineup card (image)"),
+                            } }, exportItem("team","Lineup card","Image")),
                         React.createElement("button", { className: "dg", onClick: () => {
                                 setShareOpen(false);
                                 setStoryCopied(false);
@@ -10214,15 +10269,14 @@ function DugoutScorecard() {
                                 catch (_a) {
                                     mutate((g) => (g.lastPlay = "Couldn't build the game story"));
                                 }
-                            } }, "\uD83D\uDCF0 Game story"),
-                        React.createElement("button", { className: "dg", onClick: () => { setShareOpen(false); setSitSide(battingSide); setSitBi(null); setSitOpen(true); } }, "\uD83D\uDCC8 Situational stats"),
-                        React.createElement("button", { className: "dg", onClick: startLive }, "\uD83D\uDCE1 Live game link (spectators)"),
+                            } }, exportItem("edit","Game story","Text")),
+                        React.createElement("button", { className: "dg", onClick: () => { setShareOpen(false); setSitSide(battingSide); setSitBi(null); setSitOpen(true); } }, exportItem("chart","Situational stats","Report")),
+                        React.createElement("button", { className: "dg", onClick: startLive }, exportItem("fan","Live Gameday link","Share")),
                         React.createElement("button", { className: "dg ghost", onClick: () => setShareOpen(false) }, "Cancel"))))),
             demoMode && game && !demoPlaying && (React.createElement("button", { className: "demo-launch", onClick: () => { if (!demoText) setDemoText(JSON.stringify(DEMO_SAMPLE, null, 1)); setDemoOpen(true); }, "aria-label": "Open demo replay" }, "\u25B6 DEMO")),
             demoMode && demoPlaying && (React.createElement("button", { className: "demo-stop", onClick: demoStop, "aria-label": "Stop demo replay" }, "\u25A0")),
-            demoOpen && (React.createElement("div", { className: "modal-back", onClick: () => setDemoOpen(false) },
-                React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Demo replay"),
+            demoOpen && (React.createElement(MenuSheet, {kind:"demo",section:"Scorekeeper",icon:"clock",title:"Demo replay",wide:"set-modal",dismiss:() => setDemoOpen(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } }, "Paste a play script (JSON) and press play. Steps drive the real scoring engine on a human-paced timer \u2014 record the screen while it runs. \u25A0 (top-left) stops it."),
                     React.createElement("textarea", { className: "dg-in", style: { width: "100%", minHeight: "34vh", fontFamily: "'Roboto Mono', monospace", fontSize: 11, textTransform: "none", letterSpacing: 0 }, value: demoText, onChange: (e) => setDemoText(e.target.value), spellCheck: false }),
                     React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr 1fr 1fr", marginTop: 10 } }, [["Slow", 2.4], ["Relaxed", 1.6], ["Normal", 1], ["Quick", 0.7]].map(([lbl, m]) => (React.createElement("button", { key: lbl, className: `dg ${demoSpeed === m ? "" : "ghost"}`, onClick: () => setDemoSpeed(m) }, lbl)))),
@@ -10239,10 +10293,9 @@ function DugoutScorecard() {
                                 }
                             } }, "\u25B6 Play"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setDemoOpen(false) }, "Close"))))),
-            storyOpen && (React.createElement("div", { className: "modal-back", onClick: () => setStoryOpen(null) },
-                React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Game story"),
-                    React.createElement("div", { style: { fontFamily: "'Saira Condensed', sans-serif", fontSize: 22, fontWeight: 700, color: "#F5C518", lineHeight: 1.2, margin: "6px 0 12px" } }, storyOpen.headline),
+            storyOpen && (React.createElement(MenuSheet, {kind:"story",section:"Game reports",icon:"book",title:"Game story",wide:"set-modal",dismiss:() => setStoryOpen(null)},
+                React.createElement(React.Fragment, null,
+                    React.createElement("div", { style: { fontFamily: "'Saira Condensed', sans-serif", fontSize: 22, fontWeight: 700, color: "var(--action)", lineHeight: 1.2, margin: "6px 0 12px" } }, storyOpen.headline),
                     React.createElement("div", { style: { fontSize: 14, lineHeight: 1.55, whiteSpace: "pre-wrap", maxHeight: "42vh", overflowY: "auto", textTransform: "none", letterSpacing: 0, paddingRight: 4 } }, storyOpen.body),
                     React.createElement("pre", { style: { fontFamily: "'Roboto Mono', monospace", fontSize: 10.5, lineHeight: 1.5, color: "#A9C5E8", background: "#0E1A3A", border: "1px solid #2B5AA0", borderRadius: 8, padding: "8px 10px", margin: "12px 0 0", overflowX: "auto" } }, storyOpen.footer),
                     React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginTop: 14 } },
@@ -10281,9 +10334,8 @@ function DugoutScorecard() {
                                     row.cells.map((_, i) => (React.createElement("td", { key: i, style: cellStyle }, sheetCellText(pp, row, i)))),
                                     React.createElement("td", { style: cellStyle }, dv ? daysRestFor(dv, creditedOf(pp)) : "\u2014"));
                             })))));
-                return React.createElement("div", { className: "modal-back", onClick: () => setSheetOpen(false) },
-                    React.createElement("div", { className: "modal season-modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, "Pitch count sheet"),
+                return React.createElement(MenuSheet, {kind:"sheet",section:"Pitching",icon:"list",title:"Pitch count sheet",wide:"season-modal",dismiss:() => setSheetOpen(false)},
+                    React.createElement(React.Fragment, null,
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } },
                             "Running totals by inning",
                             dv ? ` \u00B7 ${dv.startsWith("LL ") ? "Little League" : dv.startsWith("USSSA ") ? "Pitch Smart" : "BNS"} ${dv} rules` : " \u00B7 no division set (Rest column off)",
@@ -10332,7 +10384,7 @@ function DugoutScorecard() {
                                 ["home", "away"].map((sd) => { const v = catcherViolations(sd); return v.length ? React.createElement("p", { key: sd, style: { textTransform: "none", letterSpacing: 0, color: "var(--red)", fontSize: 12, margin: "6px 0 0" } }, `${teams[sd].name}: ${v.join(", ")} cannot catch today (${CATCH_AFTER_PITCH_MIN[division] > 1 ? "LL Reg VI \u2014 41+ pitches" : "BNS 5.2.7.21"})`) : null; }));
                         })(),
                         React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr" } },
-                            React.createElement("button", { className: "dg hit", onClick: sharePitchSheet }, "\uD83D\uDDBC Export sheet (image)"),
+                            React.createElement("button", { className: "dg hit", onClick: sharePitchSheet }, menuLabel("image","Export sheet (image)")),
                             React.createElement("button", { className: "dg ghost", onClick: () => setSheetOpen(false) }, "Close"))));
             })(),
             seasonOpen &&
@@ -10386,9 +10438,8 @@ function DugoutScorecard() {
                         }
                         catch (_a) { }
                     };
-                    return (React.createElement("div", { className: "modal-back", onClick: () => setSeasonOpen(false) },
-                        React.createElement("div", { className: "modal season-modal", onClick: (e) => e.stopPropagation() },
-                            React.createElement("h3", null, "\uD83D\uDCCA Season Stats"),
+                    return (React.createElement(MenuSheet, {kind:"season",section:"Team Hub",icon:"bars",title:"Season Stats",wide:"season-modal",dismiss:() => setSeasonOpen(false)},
+                        React.createElement(React.Fragment, null,
                             React.createElement("div", { className: "season-controls" },
                                 React.createElement("select", { className: "dg-in", value: seasonTeam, onChange: (e) => setSeasonTeam(e.target.value), "aria-label": "Team" },
                                     React.createElement("option", { value: "*" }, seasonEvent !== "all" ? "All teams in event" : "All teams"),
@@ -10430,9 +10481,8 @@ function DugoutScorecard() {
                 const f = bulkAdd;
                 const set = (k, v) => setBulkAdd(Object.assign({}, f, { [k]: v }));
                 const days = [["0", "Sun"], ["1", "Mon"], ["2", "Tue"], ["3", "Wed"], ["4", "Thu"], ["5", "Fri"], ["6", "Sat"]];
-                return (React.createElement("div", { className: "modal-back", onClick: () => setBulkAdd(null) },
-                    React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, "Add a run of games"),
+                return (React.createElement(MenuSheet, {kind:"bulk",section:"Team Hub",icon:"calendar",title:"Add a run of games",wide:"set-modal",dismiss:() => setBulkAdd(null)},
+                    React.createElement(React.Fragment, null,
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } }, "Builds a weekly league schedule in one go. Edit any of them afterwards."),
                         React.createElement("div", { className: "limitrow" },
                             React.createElement("input", { className: "dg-in", placeholder: "Your team", value: f.us, onChange: (e) => set("us", e.target.value), "aria-label": "Your team" }),
@@ -10463,9 +10513,8 @@ function DugoutScorecard() {
                 const rec = games.find((r) => r.id === f.id);
                 if (!rec)
                     return null;
-                return (React.createElement("div", { className: "modal-back", onClick: () => setRetag(null) },
-                    React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, "Change the tag"),
+                return (React.createElement(MenuSheet, {kind:"tag",section:"Game library",icon:"edit",title:"Change the tag",wide:"set-modal",dismiss:() => setRetag(null)},
+                    React.createElement(React.Fragment, null,
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } },
                             `${rec.away.name} ${rec.awayRuns} \u2014 ${rec.homeRuns} ${rec.home.name} \u00b7 ${rec.date || ""}`),
                         React.createElement("div", { className: "limitrow" },
@@ -10543,7 +10592,7 @@ function DugoutScorecard() {
                 return React.createElement("div", { className: "tp-screen" },
                     React.createElement("div", { className: "tp-body" },
                         React.createElement("div", { className: "tp-head" },
-                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setFxSheet(null) }, "\u2039 Back"),
+                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setFxSheet(null) }, menuLabel("back","Back")),
                             React.createElement("b", null, `${f.atHome ? "vs" : "at"} ${f.opp || "TBD"}`)),
                         React.createElement("button", { className: "dg gold", style: { width: "100%", fontSize: 17, padding: "15px 0", marginBottom: 16 },
                             disabled:!!game&&!game.over,onClick: () => { const row = saveFxSheet(true);
@@ -10655,7 +10704,7 @@ function DugoutScorecard() {
                 return React.createElement("div", { className: "tp-screen" },
                     React.createElement("div", { className: "tp-body" },
                         React.createElement("div", { className: "tp-head" },
-                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamForm(null) }, "\u2039 Back"),
+                            React.createElement("button", { className: "dg ghost", style: { padding: "5px 12px", fontSize: 12 }, onClick: () => setTeamForm(null) }, menuLabel("back","Back")),
                             React.createElement("b", null, f.id ? "Edit team" : "Add team")),
                         React.createElement("div", { className: "tp-edit" },
                             React.createElement("label", null, "Team name",
@@ -10719,9 +10768,8 @@ function DugoutScorecard() {
                 const ls = r.linescore || (r.snapshot && r.snapshot.game && r.snapshot.game.linescore) || [];
                 const log = r.relayLog || (r.snapshot && r.snapshot.game && r.snapshot.game.relayLog) || [];
                 const ord = (n) => n + (["th", "st", "nd", "rd"][(n % 100 - 20) % 10] || ["th", "st", "nd", "rd"][n % 100] || "th");
-                return (React.createElement("div", { className: "modal-back", onClick: () => setArchiveView(null) },
-                    React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, `${r.away.name} ${r.awayRuns} \u2014 ${r.homeRuns} ${r.home.name}`),
+                return (React.createElement(MenuSheet, {kind:"archive",section:"Game library",icon:"book",title:`${r.away.name} ${r.awayRuns} \u2014 ${r.homeRuns} ${r.home.name}`,wide:"set-modal",dismiss:() => setArchiveView(null)},
+                    React.createElement(React.Fragment, null,
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } },
                             [r.date, r.gnum ? `Game ${r.gnum}` : "", r.fieldName, r.eventName].filter(Boolean).join(" \u00b7 ")),
                         ls.length > 0 && React.createElement("table", { className: "linescore", style: { marginBottom: 10 } },
@@ -10752,9 +10800,8 @@ function DugoutScorecard() {
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, marginTop: 8 } },
                             r.resultOnly?"Final score entered manually.":r.reviewOnly?"Reviewing a saved game. Your current game is still open.":"Recovered from the live relay. Per-player box score wasn\u2019t part of the broadcast, so it isn\u2019t here."),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 8 }, onClick: () => setArchiveView(null) }, "Close")))); })(),
-            delayMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setDelayMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Stop the clock"),
+            delayMenu && game && (React.createElement(MenuSheet, {kind:"delay",section:"Game clock",icon:"clock",title:"Stop the clock",dismiss:() => setDelayMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Game time keeps running until you resume, but the stoppage is taken out of the game\u2019s length."),
                     React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr" } },
                         ["Rain delay", "Injury", "Lightning", "Field repair", "Darkness", "Other delay"].map((why) => React.createElement("button", { key: why, className: "dg ghost", onClick: () => { pauseClock(why); setDelayMenu(false); } }, why))),
@@ -10782,10 +10829,10 @@ function DugoutScorecard() {
                                 catch (_a) { }
                                 setSettingsOpen(false);
                                 setSetPane(null);
-                            } }, homeMode ? "\u21A9 Back to game setup" : "\u2728 Try the new team home screen"),
+                            } }, homeMode ? menuLabel("back","Back to game setup") : menuLabel("team","Open Team Hub")),
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, margin: "0 0 10px" } },
                             "Your clubs, their schedules and one tap to score the next game. Switch back any time \u2014 nothing is lost either way."),
-                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 6 }, onClick: () => location.reload() }, "\u21BB Reload the app"),
+                        React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 6 }, onClick: () => location.reload() }, menuLabel("swap","Reload the app")),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 6 }, onClick: () => {
                                 if (!confirm("Close the game in progress and go back to setup?\n\nSaved games, rosters and schedules are NOT affected."))
                                     return;
@@ -10794,12 +10841,12 @@ function DugoutScorecard() {
                                 }
                                 catch (_a) { }
                                 location.reload();
-                            } }, "\u2716 Close the game in progress"),
+                            } }, menuLabel("close","Close the game in progress")),
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)", fontSize: 11, margin: "0 0 4px" } },
                             "Neither touches your saved games. Use the second if the scoring screen won\u2019t load."));
                     const PANEL_LOOK = React.createElement("div", { className: "set-group" },
                         React.createElement("div", { className: "theme-swatches" },
-                            PRESET_TEAM_COLORS.map((c) => (React.createElement("button", { key: c, type: "button", className: `swatch ${themeColor === c ? "sel" : ""}`, style: { background: c }, onClick: () => setThemeColor(c), "aria-label": "Set app theme color" }))),
+                            PRESET_TEAM_COLORS.map((c) => (React.createElement("button", { key: c, type: "button", className: `swatch ${themeColor === c ? "sel" : ""}`, style: { background: c }, onClick: () => setThemeColor(c), "aria-label":"Set app theme color "+c,"aria-pressed":themeColor===c }))),
                             React.createElement("input", { type: "color", className: "swatch-custom", value: themeColor, onChange: (e) => setThemeColor(e.target.value), "aria-label": "Custom app theme color" }),
                             React.createElement("label", { className: "logo-btn" },
                                 themeLogo ? React.createElement("img", { src: themeLogo, alt: "app logo" }) : "\uFF0B Logo",
@@ -10809,15 +10856,15 @@ function DugoutScorecard() {
                     const PANEL_BACKUP = React.createElement("div", { className: "set-group" },
                         bkMeta && (React.createElement("div", { className: "set-code" },
                             React.createElement("div", { style: { fontSize: 11, color: "#A9C5E8", letterSpacing: ".05em", marginBottom: 2 } }, "YOUR BACKUP CODE"),
-                            React.createElement("div", { style: { fontFamily: "'Saira Condensed', sans-serif", fontSize: 17, fontWeight: 700, color: "#F5C518", letterSpacing: ".12em", userSelect: "all" } }, bkMeta.code),
+                            React.createElement("div", { style: { fontFamily: "'Saira Condensed', sans-serif", fontSize: 17, fontWeight: 700, color: "var(--action)", letterSpacing: ".12em", userSelect: "all" } }, bkMeta.code),
                             React.createElement("div", { style: { fontSize: 11, opacity: 0.65, marginTop: 3 } },
                                 "Last backed up ",
                                 new Date(bkMeta.t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })))),
-                        React.createElement("button", { className: "dg hit", style: { width: "100%", marginBottom: 8 }, onClick: runBackup, disabled: bkBusy }, bkBusy ? "Working\u2026" : bkMeta ? "\u2601\uFE0F Back up now (updates your code)" : "\u2601\uFE0F Back up now"),
+                        React.createElement("button", { className: "dg hit", style: { width: "100%", marginBottom: 8 }, onClick: runBackup, disabled: bkBusy }, bkBusy ? "Working\u2026" : bkMeta ? menuLabel("cloud","Back up now (updates your code)") : menuLabel("cloud","Back up now")),
                         React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 8 } },
-                            React.createElement("button", { className: "dg ghost", onClick: exportBackupFile, disabled: bkBusy }, "\u2B07\uFE0F Export file"),
+                            React.createElement("button", { className: "dg ghost", onClick: exportBackupFile, disabled: bkBusy }, menuLabel("download","Export file")),
                             React.createElement("label", { className: "dg ghost", style: { textAlign: "center", cursor: "pointer" } },
-                                "\uD83D\uDCC2 Import file",
+                                menuLabel("upload","Import file"),
                                 React.createElement("input", { type: "file", accept: "application/json,.json", onChange: importBackupFile, style: { display: "none" } }))),
                         React.createElement("div", { style: { display: "flex", gap: 8 } },
                             React.createElement("input", { className: "dg-in", style: { flex: 1, textTransform: "uppercase" }, value: restoreIn, onChange: (e) => setRestoreIn(e.target.value), placeholder: "Backup code\u2026", "aria-label": "Backup code to restore", autoComplete: "off" }),
@@ -10827,26 +10874,21 @@ function DugoutScorecard() {
                     const PANEL_PUBLIC = React.createElement("div", { className: "set-group" },
                         React.createElement("a", { href: "/games.html", target: "_blank", rel: "noopener", className: "dg", style: { display: "block", textAlign: "center", textDecoration: "none" } }, "Open the public Games page \u2192"),
                         React.createElement("p", { className: "set-hint" }, "Games appear there only when a scorer ticks \u201Clist publicly\u201D in the live-share window."));
-                return (React.createElement("div", { className: "modal-back", onClick: () => { setSettingsOpen(false); setSetPane(null); } },
-                React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, setPane
-                        ? React.createElement("span", null,
-                            React.createElement("button", { className: "dg ghost", style: { padding: "4px 10px", fontSize: 13, marginRight: 10, verticalAlign: "middle" }, onClick: () => setSetPane(null) }, "\u2039 Back"),
-                            setPane)
-                        : "\u2699\uFE0F Settings"),
+                return (React.createElement(MenuSheet, {kind:"settings",section:"DugoutIQ",icon:"tune",title:setPane||"Settings",back:setPane?()=>setSetPane(null):null,wide:"set-modal",dismiss:() => { setSettingsOpen(false); setSetPane(null); }},
+                React.createElement(React.Fragment, null,
                     // A menu of destinations rather than one long scroll — each
                     // opens its own panel, with Back to return here.
                     !setPane && React.createElement("div", { className: "set-menu" },
-                        [["Fix a problem", "\uD83D\uDD27", "Reload, or close a game that won\u2019t load"],
-                            ["App look", "\uD83C\uDFA8", "Accent colour and diamond watermark"],
-                            ["Backup & restore", "\uD83D\uDCBE", "Cloud backup, export and import"],
-                            ["Public games", "\uD83D\uDCE1", "The page parents can browse"]]
+                        [["Fix a problem", "tools", "Reload, or close a game that won\u2019t load"],
+                            ["App look", "sun", "Accent colour and diamond watermark"],
+                            ["Backup & restore", "cloud", "Cloud backup, export and import"],
+                            ["Public games", "fan", "The page parents can browse"]]
                             .map(([label, icon, hint]) => React.createElement("button", { key: label, className: "set-item", onClick: () => setSetPane(label) },
-                                React.createElement("span", { className: "set-item-ic" }, icon),
+                                React.createElement("span", { className: "set-item-ic" }, menuIcon(icon)),
                                 React.createElement("span", { className: "set-item-tx" },
                                     React.createElement("b", null, label),
                                     React.createElement("span", null, hint)),
-                                React.createElement("span", { className: "set-item-ar" }, "\u203A")))),
+                                React.createElement("span", { className: "set-item-ar" }, menuIcon("next",18))))),
                     setPane === "Fix a problem" && React.createElement(React.Fragment, null,
                         PANEL_FIX,
                         React.createElement("div", { className: "set-group" },
@@ -10854,7 +10896,7 @@ function DugoutScorecard() {
                             React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, fontSize: 13 } },
                                 "Browser storage in use: ", React.createElement("b", { style: { color: lsBytes > 4000000 ? "var(--red)" : "var(--amberw)" } }, kb(lsBytes)),
                                 " of about 5 MB. Saved games now live in a separate, much larger store \u2014 this figure covers settings, rosters and the game in progress."),
-                            React.createElement("button", { className: "dg hit", style: { width: "100%", marginTop: 6 }, onClick: runRecovery }, "\uD83D\uDD0D Find my saved games"))),
+                            React.createElement("button", { className: "dg hit", style: { width: "100%", marginTop: 6 }, onClick: runRecovery }, menuLabel("book","Find my saved games")))),
                     setPane === "App look" && PANEL_LOOK,
                     setPane === "Backup & restore" && PANEL_BACKUP,
                     setPane === "Public games" && PANEL_PUBLIC,
@@ -10862,10 +10904,9 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost", style: { width: "100%" }, onClick: () => { setSettingsOpen(false); setSetPane(null); } }, "Done"),
                         React.createElement("p", { className: "set-ver" },
                             "DugoutIQ \u2014 Manage the Game \u00B7 App v",
-                            APP_VERSION + " · Game Day 6"))))); })(),
-            liveOpen && (React.createElement("div", { className: "modal-back", onClick: () => setLiveOpen(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Live spectator link"),
+                            APP_VERSION + " · Game Day 8"))))); })(),
+            liveOpen && (React.createElement(MenuSheet, {kind:"live",section:"Live Gameday",icon:"fan",title:"Live spectator link",dismiss:() => setLiveOpen(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", { style: { marginBottom: "6px" } },
                         React.createElement("span", { style: {
                                 display: "inline-block",
@@ -10905,10 +10946,10 @@ function DugoutScorecard() {
                             React.createElement("span", { style: { color: "#A9C5E8" } },
                                 " ",
                                 "\u2014 team names & score only, never player names. Shows while you\u2019re broadcasting; untick to remove it."))),
-                    liveList && (React.createElement("a", { href: "/games.html", target: "_blank", rel: "noopener", style: { display: "inline-block", color: "#F5C518", fontSize: "13px", marginBottom: "10px", textDecoration: "none" } }, "View the public Games page \u2192")),
+                    liveList && (React.createElement("a", { href: "/games.html", target: "_blank", rel: "noopener", style: { display: "inline-block", color: "var(--action)", fontSize: "13px", marginBottom: "10px", textDecoration: "none" } }, "View the public Games page \u2192")),
                     React.createElement("div", { style: { margin: "4px 0 12px" } },
                         React.createElement("label", { style: { display: "block", fontSize: "14px", marginBottom: "5px", color: "#fff" } },
-                            "\uD83D\uDCFA Live video link ",
+                            "Live video link ",
                             React.createElement("span", { style: { color: "#A9C5E8", fontWeight: 400 } }, "(optional)")),
                         liveVideo && React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 6 }, onClick: () => setLiveVideo("") }, "\u00D7 Remove the stream (hides the video window)"),
                         React.createElement("input", { type: "url", value: liveVideo, placeholder: "Paste a YouTube, Facebook, Instagram, TikTok, or StreamYard link", onChange: (e) => setLiveVideo(e.target.value), style: {
@@ -10944,9 +10985,8 @@ function DugoutScorecard() {
                         liveOn ? (React.createElement("button", { className: "dg ghost", onClick: stopLive }, "Stop sharing")) : (React.createElement("button", { className: "dg", onClick: () => setLiveOn(true) }, "Resume sharing")),
                         React.createElement("button", { className: "dg ghost", onClick: () => setLiveOpen(false) }, "Done")),
                     React.createElement("p", { style: { fontSize: "12px", opacity: 0.7, marginTop: "10px" } }, "Live sharing needs an internet connection. Scoring still works offline \u2014 viewers just see updates when you have signal.")))),
-            bookChoose && game && (React.createElement("div", { className: "modal-back", onClick: () => setBookChoose(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Scorebook page"),
+            bookChoose && game && (React.createElement(MenuSheet, {kind:"book",section:"Game reports",icon:"book",title:"Scorebook page",dismiss:() => setBookChoose(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "The classic paper card, filled in automatically. Which team?"),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg", onClick: () => shareScorebook("away") },
@@ -10956,9 +10996,8 @@ function DugoutScorecard() {
                             teams.home.name,
                             " (home)"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setBookChoose(false) }, "Cancel"))))),
-            lineupCardSide === "choose" && (React.createElement("div", { className: "modal-back", onClick: () => setLineupCardSide(null) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Lineup card"),
+            lineupCardSide === "choose" && (React.createElement(MenuSheet, {kind:"lineupcard",section:"Game reports",icon:"list",title:"Lineup card",dismiss:() => setLineupCardSide(null)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Which team's lineup? Renders a printable card with the batting order, numbers, and positions."),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg hit", onClick: () => shareLineupCard("away") }, teams.away.name || "Visitors"),
@@ -10989,9 +11028,8 @@ function DugoutScorecard() {
                             React.createElement("span", null, r.line.k),
                             React.createElement("span", null, fmt3(lineAvg(r.line))),
                             React.createElement("span", null, fmt3(lineObp(r.line)))))));
-                return (React.createElement("div", { className: "modal-back", onClick: () => setSitOpen(false) },
-                    React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, "Situational stats"),
+                return (React.createElement(MenuSheet, {kind:"situations",section:"Game reports",icon:"bars",title:"Situational stats",wide:"set-modal",dismiss:() => setSitOpen(false)},
+                    React.createElement(React.Fragment, null,
                         React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 8 } },
                             React.createElement("button", { className: `dg ${sitSide === "away" ? "" : "ghost"}`, onClick: () => { setSitSide("away"); setSitBi(null); } }, teams.away.name.slice(0, 14)),
                             React.createElement("button", { className: `dg ${sitSide === "home" ? "" : "ghost"}`, onClick: () => { setSitSide("home"); setSitBi(null); } }, teams.home.name.slice(0, 14))),
@@ -11002,19 +11040,17 @@ function DugoutScorecard() {
                         section("Game state", sp.gameState),
                         section("Count", sp.count),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%" }, onClick: () => setSitOpen(false) }, "Done")))); })(),
-            recapPreview && (React.createElement("div", { className: "modal-back", onClick: () => setRecapPreview(null) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, recapPreview.title || "Score graphic"),
+            recapPreview && (React.createElement(MenuSheet, {kind:"graphic",section:"Game reports",icon:"scan",title:recapPreview.title || "Score graphic",dismiss:() => setRecapPreview(null)},
+                React.createElement(React.Fragment, null,
                     React.createElement("img", { src: recapPreview.dataUrl, alt: "Game recap graphic", className: "recap-img" }),
                     React.createElement("p", { className: "recap-hint" }, "On iPhone you can also long-press the image \u2192 Save Image"),
                     React.createElement("div", { className: "btnrow" },
                         recapPreview.canShare && (React.createElement("button", { className: "dg hit", onClick: shareRecapFile }, "Share\u2026")),
                         React.createElement("button", { className: "dg", onClick: downloadRecapFile }, "Save to Downloads"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setRecapPreview(null) }, "Close"))))),
-            confirmNew && (React.createElement("div", { className: "modal-back", onClick: () => setConfirmNew(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Start a new game?"),
-                    React.createElement("p", null, "The current game \u2014 score, stats, pitch counts, and play-by-play \u2014 will be cleared. \"Fresh lineups\" also resets both rosters (your saved teams in \uD83D\uDCC2 My Teams are kept). This can't be undone."),
+            confirmNew && (React.createElement(MenuSheet, {kind:"new",section:"Game setup",icon:"plus",title:"Start a new game?",dismiss:() => setConfirmNew(false)},
+                React.createElement(React.Fragment, null,
+                    React.createElement("p", null, "The current game \u2014 score, stats, pitch counts, and play-by-play \u2014 will be cleared. \"Fresh lineups\" also resets both rosters (your saved teams in My Teams are kept). This can't be undone."),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg hit", onClick: () => {
                                 setHistory([]);
@@ -11034,9 +11070,8 @@ function DugoutScorecard() {
                                 setConfirmNew(false);
                             } }, "New game \u2014 fresh lineups"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setConfirmNew(false) }, "Keep current game"))))),
-            errKind && (React.createElement("div", { className: "modal-back", onClick: () => setErrKind(null) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, errKind.title),
+            errKind && (React.createElement(MenuSheet, {kind:"error",section:"Scoring",icon:"diamond",title:errKind.title,dismiss:() => setErrKind(null)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "What kind of error?"),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg", onClick: () => { const f = errKind.onPick; setErrKind(null); f("f"); } }, "Fielding \u2014 misplayed the ball"),
@@ -11055,9 +11090,8 @@ function DugoutScorecard() {
                     .filter((r) => showPlayed || !r.played)
                     .slice().sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
                 const upd = (id, k, v) => saveSchedule(schedule.map((r) => (r.id === id ? Object.assign({}, r, { [k]: v }) : r)));
-                return (React.createElement("div", { className: "modal-back", onClick: () => setSchedOpen(false) },
-                    React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, isSeason ? "\u26BE Season schedule" : "\uD83C\uDFC6 Tournament schedule"),
+                return (React.createElement(MenuSheet, {kind:"schedule",section:"Team Hub",icon:"calendar",title:isSeason ? "Season schedule" : "Tournament schedule",wide:"set-modal",dismiss:() => setSchedOpen(false)},
+                    React.createElement(React.Fragment, null,
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } }, isSeason
                             ? "Your league games. They show on the games hub as upcoming, then turn live and final as you score them."
                             : "Fixtures show on the games hub as upcoming, then turn live and final as you score them."),
@@ -11077,10 +11111,10 @@ function DugoutScorecard() {
                                             const v = e.target.value;
                                             if (v === "__new") { setSchedEvent(""); setSchedRename(true); }
                                             else { setSchedEvent(v); setSchedRename(false); }
-                                        }, "aria-label": "Which tournament" },
+                                        }, "aria-label": isSeason?"Which season":"Which tournament" },
                                         evs.map((n) => React.createElement("option", { key: n, value: n }, n)),
                                         React.createElement("option", { value: "__new" }, isSeason ? "+ New season\u2026" : "+ New tournament\u2026")),
-                                    React.createElement("span", { className: "limithint" }, evs.length === 1 ? "1 tournament" : `${evs.length} tournaments`)),
+                                    React.createElement("span", { className: "limithint" }, evs.length+" "+(isSeason?"season":"tournament")+(evs.length===1?"":"s"))),
                                 // naming box: shown for a new tournament, or when renaming
                                 (!evs.length || !known || schedRename) && React.createElement("div", { className: "limitrow", style: { marginBottom: 4 } },
                                     React.createElement("input", { className: "dg-in", placeholder: isSeason ? "Season name (e.g. 2026 Season)" : "Tournament name", value: schedEvent, onChange: (e) => {
@@ -11090,11 +11124,11 @@ function DugoutScorecard() {
                                             // rename only THIS tournament's fixtures
                                             if (was)
                                                 saveSchedule(schedule.map((r) => (lc(r.event) === lc(was) ? Object.assign({}, r, { event: v.trim() }) : r)));
-                                        }, "aria-label": "Tournament name" }),
+                                        }, "aria-label": isSeason?"Season name":"Tournament name" }),
                                     React.createElement("span", { className: "limithint" }, "groups these games on the hub")),
                                 evs.length > 0 && known && !schedRename && React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 6, fontSize: 12, padding: "6px 0" }, onClick: () => setSchedRename(true) }, isSeason ? "Rename this season" : "Rename this tournament"));
                         })(),
-                        !schedEvent.trim() && rows.length > 0 && React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--red)", fontSize: 12, margin: "0 0 8px" } }, "Name the tournament \u2014 without it these games can\u2019t be filtered on the hub."),
+                        !schedEvent.trim() && rows.length > 0 && React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--red)", fontSize: 12, margin: "0 0 8px" } }, (isSeason?"Name the season ":"Name the tournament ")+"\u2014 without it these games can\u2019t be filtered on the hub."),
                         React.createElement("div", { className: "limitrow", style: { marginBottom: 4 } },
                             React.createElement("input", { className: "dg-in", placeholder: "Display title (optional)", value: evTitle, onChange: (e) => saveEvBrand(null, e.target.value), "aria-label": "Event display title" }),
                             React.createElement("span", { className: "limithint" }, "shown on the hub")),
@@ -11167,7 +11201,7 @@ function DugoutScorecard() {
                         React.createElement("button", { className: `dg ${isSeason ? "hit" : "ghost"}`, style: { width: "100%", marginTop: 6 }, onClick: () => setBulkAdd({
                                 opp: "", us: (teams.home.name || "").trim(), day: "2", time: "18:30",
                                 field: "", start: gameDate, count: "10", every: "1", homeFirst: true,
-                            }) }, "\u2795 Add a run of games (weekly)"),
+                            }) }, menuLabel("calendar","Add a run of games (weekly)")),
                         React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginTop: 10 } },
                             React.createElement("button", { className: "dg hit", onClick: publishAllFixtures }, "Publish everything to hub"),
                             React.createElement("button", { className: "dg ghost", onClick: loadScheduleFromHub }, "Load from hub")),
@@ -11178,9 +11212,8 @@ function DugoutScorecard() {
                 const set = (k, v) => setResultForm(Object.assign({}, f, { [k]: v }));
                 const setP = (i, k, v) => { const ps = f.pitchers.slice(); ps[i] = Object.assign({}, ps[i], { [k]: v }); set("pitchers", ps); };
                 const teamOf = (side) => ((side === "away" ? f.awayName : f.homeName) || "").trim() || (side === "away" ? "Visitors" : "Home");
-                return (React.createElement("div", { className: "modal-back", onClick: () => setResultForm(null) },
-                    React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, f.id ? "Edit result" : "Add a result"),
+                return (React.createElement(MenuSheet, {kind:"result",section:"Team Hub",icon:"edit",title:f.id ? "Edit result" : "Add a result",wide:"set-modal",dismiss:() => setResultForm(null)},
+                    React.createElement(React.Fragment, null,
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } }, "For a game on another field. Counts in standings; no box score is created."),
                         React.createElement("div", { className: "limitrow" },
                             React.createElement("input", { className: "dg-in", placeholder: "Visiting team", value: f.awayName, onChange: (e) => set("awayName", e.target.value), "aria-label": "Visiting team" }),
@@ -11225,9 +11258,8 @@ function DugoutScorecard() {
                 const ev = (eventName || "").trim();
                 const dv = (game.division || division) || "";
                 const rows = tourneyPitchers(ev, dv);
-                return (React.createElement("div", { className: "modal-back", onClick: () => setTourneyOpen(false) },
-                    React.createElement("div", { className: "modal set-modal", onClick: (e) => e.stopPropagation() },
-                        React.createElement("h3", null, "Tournament arms"),
+                return (React.createElement(MenuSheet, {kind:"tourney",section:"Team Hub",icon:"cup",title:"Tournament arms",wide:"set-modal",dismiss:() => setTourneyOpen(false)},
+                    React.createElement(React.Fragment, null,
                         React.createElement("p", { style: { textTransform: "none", letterSpacing: 0 } }, ev, dv ? ` \u00b7 ${dv}` : " \u00b7 no division set"),
                         rows.length === 0
                             ? React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, color: "var(--powder)" } }, "No pitchers recorded in this event yet.")
@@ -11252,35 +11284,29 @@ function DugoutScorecard() {
                                 ? ` \u2014 the limits that bind are daily (${PITCH_DIVISIONS[dv] ? PITCH_DIVISIONS[dv][4] : "\u2014"}), 2-day and the ${THREE_DAY_MAX[dv]} three-day cap.`
                                 : " \u2014 this rule set has no cumulative cap; only the daily max and rest days apply, so an arm resets fully once rested."),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 10 }, onClick: () => setTourneyOpen(false) }, "Close")))); })(),
-            popMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setPopMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Pop up"),
+            popMenu && game && (React.createElement(MenuSheet, {kind:"pop",section:"Ball in play",icon:"chart",title:"Pop up",dismiss:() => setPopMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Fair or foul territory?"),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg outb", onClick: () => { setPopMenu(false); openFieldPick("popup", false); } }, "Fair territory"),
                         React.createElement("button", { className: "dg outb", onClick: () => { setPopMenu(false); openFieldOne("Foul pop", "Tap the fielder who caught it.", (pos) => playOut("popup", false, `P${pos} foul`)); } }, "Foul territory"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setPopMenu(false) }, "Cancel"))))),
-            hrMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setHrMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Home run"),
+            hrMenu && game && (React.createElement(MenuSheet, {kind:"homer",section:"Ball in play",icon:"bat",title:"Home run",dismiss:() => setHrMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Did it leave the yard?"),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg hit", onClick: () => { setHrMenu(false); openFieldOne("Home run — over the fence", "Tap the field it went over.", (loc) => playHit(4, "HOME RUN", loc, true)); } }, "Over the fence"),
                         React.createElement("button", { className: "dg hit", onClick: () => { setHrMenu(false); openFieldOne("Home run — inside the park", "Tap where the ball was hit.", (loc) => playHit(4, "HOME RUN", loc)); } }, "Inside the park"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setHrMenu(false) }, "Cancel"))))),
-            baseMenu && game && (React.createElement("div", { className: "modal-back", onClick: closeBaseMenuBackdrop },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation(), style: { position: "relative" } },
+            baseMenu && game && (React.createElement(MenuSheet, {kind:"runner",section:"Baserunning",icon:"diamond",title:runnerLabel(baseMenu)+" on "+baseLabel(baseMenu),dismiss:closeBaseMenuBackdrop},
+                React.createElement(React.Fragment, null,
                     !menuArmed && (React.createElement("div", { style: { position: "absolute", inset: 0, zIndex: 5, background: "transparent" }, onClick: (e) => { e.stopPropagation(); e.preventDefault(); }, onPointerDown: (e) => { e.stopPropagation(); e.preventDefault(); }, "aria-hidden": "true" })),
-                    React.createElement("h3", null,
-                        runnerLabel(baseMenu),
-                        " on ",
-                        baseLabel(baseMenu)),
                     React.createElement("p", null, baseMode === "adv" ? "How did he advance?" : baseMode === "out" ? "How was he out?" : "What happened?"),
                     // Two steps: safe-or-out first, then the specific call. Keeps the
                     // list short enough to hit reliably on a tablet at the field.
                     baseMode == null && React.createElement("div", { className: "btnrow" },
-                        React.createElement("button", { className: "dg hit", onClick: () => setBaseMode("adv") }, "\u2713 Safe / advanced"),
-                        React.createElement("button", { className: "dg outb", onClick: () => setBaseMode("out") }, "\u2715 Out"),
+                        React.createElement("button", { className: "dg hit", onClick: () => setBaseMode("adv") }, menuLabel("check","Safe / advanced")),
+                        React.createElement("button", { className: "dg outb", onClick: () => setBaseMode("out") }, menuLabel("close","Out")),
                         React.createElement("button", { className: "dg ghost", onClick: () => setCrMenu(baseMenu) }, game.bases[baseMenu] && game.bases[baseMenu].cr ? "Change / remove courtesy runner" : "Courtesy runner"),
                         React.createElement("button", { className: "dg ghost", onClick: () => runnerClear(baseMenu) }, "Remove runner"),
                         React.createElement("button", { className: "dg ghost", onClick: closeBaseMenu }, "Cancel")),
@@ -11299,7 +11325,7 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg", onClick: () => obstruction(baseMenu) }, baseMenu === "third" ? "Obstruction \u2014 awarded home" : `Obstruction \u2014 awarded ${baseMenu === "first" ? "2nd" : "3rd"}`),
                         React.createElement("button", { className: "dg", onClick: () => stealBase(baseMenu, true) }, "Defensive indifference"),
                         React.createElement("button", { className: "dg", onClick: () => runnerScores(baseMenu) }, "Scores \u2014 no RBI"),
-                        React.createElement("button", { className: "dg ghost", onClick: () => setBaseMode(null) }, "\u2190 Back")),
+                        React.createElement("button", { className: "dg ghost", onClick: () => setBaseMode(null) }, menuLabel("back","Back"))),
                     baseMode === "out" && React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg outb", onClick: () => { const b = baseMenu; closeBaseMenu(); openFieldSeq("Caught stealing", "Tap the throw in order (e.g. 2-6) \u2014 or Skip.", (note) => caughtStealing(b, note)); } }, baseMenu === "third" ? "Caught stealing home" : `Caught stealing ${baseMenu === "first" ? "2nd" : "3rd"}`),
                         React.createElement("button", { className: "dg outb", onClick: () => { const b = baseMenu; closeBaseMenu(); openFieldSeq("Picked off", "Tap the throw in order (e.g. 1-3) \u2014 or Skip.", (note) => pickedOff(b, note)); } }, `Picked off ${baseLabel(baseMenu)}`),
@@ -11311,10 +11337,9 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg outb", onClick: () => runnerOut(baseMenu, "out on appeal \u2014 missed a base") }, "Out on appeal (missed base)"),
                         React.createElement("button", { className: "dg outb", onClick: () => runnerOut(baseMenu, "out \u2014 interference") }, "Interference"),
                         React.createElement("button", { className: "dg outb", onClick: () => runnerOut(baseMenu) }, "Out on the bases"),
-                        React.createElement("button", { className: "dg ghost", onClick: () => setBaseMode(null) }, "\u2190 Back"))))),
-            crMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setCrMenu(null) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Courtesy runner"),
+                        React.createElement("button", { className: "dg ghost", onClick: () => setBaseMode(null) }, menuLabel("back","Back")))))),
+            crMenu && game && (React.createElement(MenuSheet, {kind:"courtesy",section:"Baserunning",icon:"swap",title:"Courtesy runner",dismiss:() => setCrMenu(null)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null,
                         "Runs for ",
                         (game.bases[crMenu] && game.bases[crMenu].b != null && game.lineup[battingSide][game.bases[crMenu].b].name) || "the runner",
@@ -11327,13 +11352,12 @@ function DugoutScorecard() {
                             c.last ? " \u2014 last out" : ""))),
                         game.bases[crMenu] && game.bases[crMenu].cr && (React.createElement("button", { className: "dg outb", onClick: () => setCourtesyRunner(crMenu, null) }, "Remove courtesy runner")),
                         React.createElement("button", { className: "dg ghost", onClick: () => setCrMenu(null) }, "Cancel"))))),
-            fieldPick && game && (React.createElement("div", { className: "modal-back", onClick: cancelFieldPick },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, fieldPick.title || ({ groundout: "Groundout", flyout: "Fly out", popup: "Pop out", lineout: "Line out" })[fieldPick.label] || "Out"),
+            fieldPick && game && (React.createElement(MenuSheet, {kind:"field",section:"Fielding",icon:"chart",title:fieldPick.title || ({ groundout: "Groundout", flyout: "Fly out", popup: "Pop out", lineout: "Line out" })[fieldPick.label] || "Out",dismiss:cancelFieldPick},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, fieldPick.instr || (isAirOut(fieldPick.label)
                         ? "Tap the fielder who made the catch."
                         : "Tap the fielders in order (e.g. SS then 1B = 6-3).")),
-                    !isAirOut(fieldPick.label) && !fieldPick.single && (React.createElement("div", { style: { textAlign: "center", fontFamily: "'Saira Condensed', sans-serif", fontSize: "26px", fontWeight: 700, color: "#F5C518", letterSpacing: ".05em", margin: "4px 0 10px", minHeight: "30px" } }, fieldNote(fieldPick.label, fieldSeq) || "\u2014")),
+                    !isAirOut(fieldPick.label) && !fieldPick.single && (React.createElement("div", { className:"mq-sequence","aria-live":"polite" }, fieldNote(fieldPick.label, fieldSeq) || "")),
                     React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", marginBottom: "12px" } }, FPOS.map((p) => React.createElement("button", { key: p.n, className: "dg outb", onClick: () => pickField(p.n) },
                         p.l,
                         React.createElement("span", { style: { opacity: .55, fontSize: "11px", marginLeft: "5px" } }, p.n)))),
@@ -11341,9 +11365,8 @@ function DugoutScorecard() {
                         !isAirOut(fieldPick.label) && !fieldPick.single && (React.createElement("button", { className: "dg ghost", onClick: () => setFieldSeq((s) => s.slice(0, -1)), disabled: !fieldSeq.length }, "Undo")),
                         React.createElement("button", { className: "dg ghost", onClick: skipFieldOut }, "Skip (no detail)"),
                         !isAirOut(fieldPick.label) && !fieldPick.single && (React.createElement("button", { className: "dg", onClick: recordFieldOut, disabled: !fieldSeq.length }, "Record")))))),
-            fcMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setFcMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Fielder's choice"),
+            fcMenu && game && (React.createElement(MenuSheet, {kind:"choice",section:"Ball in play",icon:"diamond",title:"Fielder's choice",dismiss:() => setFcMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Who was out on the play?"),
                     React.createElement("div", { className: "btnrow" },
                         ["third", "second", "first"].map((b) => game.bases[b] && (() => {
@@ -11369,9 +11392,8 @@ function DugoutScorecard() {
                             "Interference by runner from ",
                             baseLabel(b))),
                         React.createElement("button", { className: "dg ghost", onClick: () => setFcMenu(false) }, "Cancel"))))),
-            sacMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setSacMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Sacrifice"),
+            sacMenu && game && (React.createElement(MenuSheet, {kind:"sac",section:"Ball in play",icon:"bat",title:"Sacrifice",dismiss:() => setSacMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Batter is out with no at-bat charged \u2014 unless an error lets the batter reach."),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg hit", onClick: () => { setSacMenu(false); openFieldOne("Infield hit \u2014 runners hold", "Tap the infielder the ball went to.", (pos) => playHit(1, "infield single", pos, false, true)); } }, "Infield hit \u00b7 hold"),
@@ -11382,9 +11404,8 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg outb", onClick: () => { setSacMenu(false); openFieldSeq("Sacrifice bunt", "Tap the throw in order (e.g. 1-3) \u2014 or Skip.", (note) => playSac("bunt", note)); } }, "Sac bunt \u2014 runners advance"),
                         React.createElement("button", { className: "dg", onClick: () => { setSacMenu(false); openFieldOne("Sacrifice + error", "Tap the fielder who made the error.", (pos) => playSacError("bunt", pos)); } }, "Error on the play \u2014 batter safe, runners take extra base"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setSacMenu(false) }, "Cancel"))))),
-            decisionsOpen && game && (React.createElement("div", { className: "modal-back", onClick: () => setDecisionsOpen(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Pitching decisions"),
+            decisionsOpen && game && (React.createElement(MenuSheet, {kind:"decision",section:"Pitching",icon:"ball",title:"Pitching decisions",dismiss:() => setDecisionsOpen(false)},
+                React.createElement(React.Fragment, null,
                     (() => {
                         const aw = totals("away");
                         const hm = totals("home");
@@ -11415,9 +11436,8 @@ function DugoutScorecard() {
                     React.createElement("p", { className: "dec-note" }, "Auto-filled from the final line. Tap to change; tap again to clear."),
                     React.createElement("div", { className: "btnrow", style: { marginTop: 8 } },
                         React.createElement("button", { className: "dg ghost", onClick: () => setDecisionsOpen(false) }, "Done"))))),
-            batterMenu && game && game.lineup && (React.createElement("div", { className: "modal-back", onClick: () => setBatterMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "At the plate"),
+            batterMenu && game && game.lineup && (React.createElement(MenuSheet, {kind:"batter",section:"Scorekeeper",icon:"bat",title:"At the plate",dismiss:() => setBatterMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null,
                         currentBatterName(),
                         " \u2014 spot ",
@@ -11444,13 +11464,12 @@ function DugoutScorecard() {
                         " subs in a new batter; the original keeps their stats."),
                     React.createElement("div", { className: "btnrow", style: { marginTop: 10 } },
                         React.createElement("button", { className: "dg ghost", onClick: () => setBatterMenu(false) }, "Close"))))),
-            subMenu && game && game.lineup && (React.createElement("div", { className: "modal-back", onClick: () => {
+            subMenu && game && game.lineup && (React.createElement(MenuSheet, {kind:"lineup",section:"Scorekeeper",icon:"team",title:"Lineup & subs",dismiss:() => {
                     commitLineupNames();
                     setSubMenu(false);
                     setSubSlot(null);
-                } },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Lineup & subs"),
+                }},
+                React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 10 } }, ["away", "home"].map((sd) => (React.createElement("button", { key: sd, className: `dg ${subSide === sd ? "" : "ghost"}`, onClick: () => {
                             setSubSide(sd);
                             setSubSlot(null);
@@ -11507,9 +11526,8 @@ function DugoutScorecard() {
                                 setSubMenu(false);
                                 setSubSlot(null);
                             } }, "Close"))))),
-            dpMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setDpMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Double play"),
+            dpMenu && game && (React.createElement(MenuSheet, {kind:"double",section:"Fielding",icon:"diamond",title:"Double play",dismiss:() => setDpMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 10 } },
                         React.createElement("button", { className: `dg ${dpKind === "ground" ? "" : "ghost"}`, onClick: () => setDpKind("ground") }, "Ground ball"),
                         React.createElement("button", { className: `dg ${dpKind === "caught" ? "" : "ghost"}`, onClick: () => setDpKind("caught") }, "Caught \u2014 doubled off")),
@@ -11521,9 +11539,8 @@ function DugoutScorecard() {
                             "Runner from ",
                             baseLabel(b)))),
                         React.createElement("button", { className: "dg ghost", onClick: () => setDpMenu(false) }, "Cancel"))))),
-            tpMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setTpMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Triple play"),
+            tpMenu && game && (React.createElement(MenuSheet, {kind:"triple",section:"Fielding",icon:"diamond",title:"Triple play",dismiss:() => setTpMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 10 } },
                         React.createElement("button", { className: `dg ${dpKind === "ground" ? "" : "ghost"}`, onClick: () => setDpKind("ground") }, "Ground ball"),
                         React.createElement("button", { className: `dg ${dpKind === "caught" ? "" : "ghost"}`, onClick: () => setDpKind("caught") }, "Caught \u2014 doubled off")),
@@ -11535,9 +11552,8 @@ function DugoutScorecard() {
                             tpSel.indexOf(b) >= 0 ? " \u2713" : ""))),
                         React.createElement("button", { className: "dg", disabled: tpSel.length !== 2, onClick: () => { const sel = tpSel; setTpMenu(false); openFieldSeq("Triple play", dpKind === "caught" ? "Tap fielders in order (e.g. 6-4-3)." : "Tap fielders in order (e.g. 5-4-3).", (note) => playTriplePlay(sel, note, dpKind)); } }, "Record triple play"),
                         React.createElement("button", { className: "dg ghost", onClick: () => { setTpMenu(false); setTpSel([]); } }, "Cancel"))))),
-            moreMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setMoreMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "More plays"),
+            moreMenu && game && (React.createElement(MenuSheet, {kind:"other",section:"Scorekeeper",icon:"dots",title:"More plays",dismiss:() => setMoreMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg", onClick: () => playWildPitch("wp"), disabled: !game.bases.first && !game.bases.second && !game.bases.third }, "Wild pitch \u2014 runners advance"),
                         React.createElement("button", { className: "dg", onClick: () => playWildPitch("pb"), disabled: !game.bases.first && !game.bases.second && !game.bases.third }, "Passed ball \u2014 runners advance"),
@@ -11549,9 +11565,8 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost", onClick: () => setMoreMenu(false) }, "Cancel")),
                     React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, marginTop: 10 } }, "WP/PB moves every runner up a base \u2014 tap the ball or strike first, then the play. For one runner only, tap his base instead. Batter's interference returns the runners; if the umpire called the runner out, use the base menu. Obstruction lives on the runner's base menu \u2014 it isn't an error, so nothing is charged to the defense.")))),
 
-            rhbMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setRhbMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Runner hit by batted ball"),
+            rhbMenu && game && (React.createElement(MenuSheet, {kind:"rhb",section:"Baserunning",icon:"diamond",title:"Runner hit by batted ball",dismiss:() => setRhbMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Which runner was hit? He's out, the ball is dead, and the batter is credited a single."),
                     React.createElement("div", { className: "btnrow" },
                         ["third", "second", "first"].map((b) => game.bases[b] && (React.createElement("button", { key: b, className: "dg outb", onClick: () => playRunnerHit(b) },
@@ -11560,9 +11575,8 @@ function DugoutScorecard() {
                             " \u2014 ",
                             runnerLabel(b)))),
                         React.createElement("button", { className: "dg ghost", onClick: () => setRhbMenu(false) }, "Cancel"))))),
-            tagMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setTagMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Tag up"),
+            tagMenu && game && (React.createElement(MenuSheet, {kind:"tagup",section:"Baserunning",icon:"move",title:"Tag up",dismiss:() => setTagMenu(false)},
+                React.createElement(React.Fragment, null,
                     React.createElement("p", null, "Runners advancing after the catch. Lead runner first."),
                     React.createElement("div", { className: "btnrow" },
                         game.bases.third && (React.createElement("button", { className: "dg hit", onClick: () => {
@@ -11578,9 +11592,8 @@ function DugoutScorecard() {
                                 setTagMenu(false);
                             } }, "Runner 1st \u2192 2nd")),
                         React.createElement("button", { className: "dg ghost", onClick: () => setTagMenu(false) }, "Done"))))),
-            pitchMenuSide && game && (React.createElement("div", { className: "modal-back", onClick: () => setPitchMenuSide(null) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Pitching log"),
+            pitchMenuSide && game && (React.createElement(MenuSheet, {kind:"pitch",section:"Scorekeeper",icon:"ball",title:"Pitching log",dismiss:() => setPitchMenuSide(null)},
+                React.createElement(React.Fragment, null,
                     React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "1fr 1fr", marginBottom: 10 } }, ["away", "home"].map((sd) => (React.createElement("button", { key: sd, className: `dg ${pitchMenuSide === sd ? "" : "ghost"}`, onClick: () => setPitchMenuSide(sd) }, teams[sd].name.slice(0, 12))))),
                     React.createElement("div", { className: "plog" },
                         React.createElement("div", { className: "plog-row head" },
@@ -11652,7 +11665,7 @@ function DugoutScorecard() {
                                     React.createElement("input", { className: "dg-in", type: "number", min: "0", max: "200", style: { width: 64 }, value: pp.lastB.at, onChange: (e) => editLastBatter(e.target.value), "aria-label": "Credited pitch count" }),
                                     React.createElement("button", { className: "dg ghost", style: { padding: "6px 10px" }, onClick: clearLastBatter }, "Clear"))
                                 : React.createElement("button", { className: "dg outb", style: { width: "100%" }, disabled: pitchMenuSide !== fieldingSide || game.over || pp.pitches <= 0, onClick: callLastBatter },
-                                    "\uD83D\uDD90 Last batter called \u2014 credit at ",
+                                    "Last batter called \u2014 credit at ",
                                     pp.pitches,
                                     " pitches"));
                     })(),
@@ -11678,7 +11691,7 @@ function DugoutScorecard() {
                     React.createElement("button", { className: "dg ghost", style: { width: "100%", marginBottom: 8 }, onClick: () => {
                             setPitchMenuSide(null);
                             setSheetOpen(true);
-                        } }, "\uD83D\uDCCB Pitch count sheet"),
+                        } }, menuLabel("list","Pitch count sheet")),
                     React.createElement("div", { className: "btnrow" },
                         React.createElement("button", { className: "dg ghost", onClick: () => setPitchMenuSide(null) }, "Cancel"))))))));
 }
