@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="park" viewBox="0 0 800 415" preserveAspectRatio="none" aria-hidden="true">
+ <defs>
+ <linearGradient id="lawnfan" x2="0" y2="1"><stop stop-color="#21693c"/><stop offset=".56" stop-color="#409749"/><stop offset="1" stop-color="#1f753b"/></linearGradient>
+ <linearGradient id="dirtfan" x2=".15" y2="1"><stop stop-color="#b2643e"/><stop offset=".6" stop-color="#d78955"/><stop offset="1" stop-color="#b6653f"/></linearGradient>
+ <radialGradient id="shadefan" r="69%"><stop offset=".48" stop-color="#061518" stop-opacity="0"/><stop offset="1" stop-color="#031a22" stop-opacity=".6"/></radialGradient>
+ <pattern id="stripefan" width="78" height="78" patternUnits="userSpaceOnUse" patternTransform="rotate(41)"><rect width="39" height="78" fill="#c1ea69" opacity=".175"/></pattern>
+ <pattern id="crossfan" width="78" height="78" patternUnits="userSpaceOnUse" patternTransform="rotate(-41)"><rect width="39" height="78" fill="#c1ea69" opacity=".1"/></pattern>
+ <pattern id="seatsfan" width="19" height="13" patternUnits="userSpaceOnUse"><rect width="19" height="13" fill="#102337"/><path stroke="#37618a" stroke-width="4" d="M0 2h8m2 0h7M4 9h7m2 0h5"/><path stroke="#88aece" d="M0 0h7m-3 7h6"/></pattern>
+ <filter id="grainfan"><feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch"/></filter>
+ </defs>
+ <rect width="800" height="415" fill="url(#lawnfan)"/><rect width="800" height="415" fill="url(#stripefan)"/><rect width="800" height="415" fill="url(#crossfan)"/>
+ <path d="M74 142C195 -10 605 -10 726 142L810 257V-1H-10V257Z" fill="url(#seatsfan)"/>
+ <path d="M-18 270L74 142C195 -10 605 -10 726 142L818 270" stroke="#994d2e" stroke-width="38" fill="none"/>
+ <path d="M-18 270L74 142C195 -10 605 -10 726 142L818 270" transform="translate(0 -7)" stroke="#183f41" stroke-width="24" fill="none"/>
+ <path d="M-18 270L74 142C195 -10 605 -10 726 142L818 270" transform="translate(0 -8)" stroke="#102d30" stroke-dasharray="1.5 32" stroke-width="21" fill="none"/>
+ <path d="M-18 270L74 142C195 -10 605 -10 726 142L818 270" transform="translate(0 -18)" stroke="#ffbf29" stroke-width="4" fill="none"/>
+ <g text-anchor="middle" font-family="Cond" font-size="15" font-weight="bold" fill="#fff6ce"><text x="400" y="26">400</text><text x="113" y="101" transform="rotate(-37 113 101)">325</text><text x="687" y="101" transform="rotate(37 687 101)">325</text></g>
+ <path d="M74 148V43m652 105V43" stroke="#ffce38" stroke-width="5"/><path d="M74 48h7v86m645-86h-7v86" stroke="#ffcc38" stroke-width="1.5" fill="none"/>
+ <g fill="url(#dirtfan)">
+ <path fill-rule="evenodd" d="M193 223C254 84 546 84 607 223L574 262Q567 275 548 276L400 377 252 276Q233 275 226 262ZM269 259L400 349 531 259 400 173Z"/>
+ <ellipse cx="400" cy="364" rx="51" ry="34"/><ellipse cx="400" cy="258" rx="35" ry="22"/>
+ <ellipse cx="400" cy="158" rx="31" ry="21"/><ellipse cx="246" cy="259" rx="31" ry="21"/><ellipse cx="554" cy="259" rx="31" ry="21"/></g>
+ <path fill="none" stroke="#fff" opacity=".91" stroke-width="3.2" d="M74 142L400 364 726 142"/>
+ <g fill="none" stroke="white" stroke-width="2.2" opacity=".79"><path d="M375 348h14v29h-14zM411 348h14v29h-14zM390 381v19h20v-19M466 329l76-52M163 247l-37-25m511 25 37-25"/>
+ <ellipse cx="168" cy="373" rx="26" ry="16"/><ellipse cx="632" cy="373" rx="26" ry="16"/></g>
+ <rect width="800" height="415" filter="url(#grainfan)" opacity=".16" style="mix-blend-mode:overlay"/>
+ <rect width="800" height="415" fill="url(#shadefan)"/>
+ <path transform="translate(554 259)" d="M-14 0L0 -10 14 0 0 10Z" fill="white" stroke="#794528" stroke-opacity=".42" stroke-width="2"/><path transform="translate(400 158)" d="M-14 0L0 -10 14 0 0 10Z" fill="white" stroke="#794528" stroke-opacity=".42" stroke-width="2"/><path transform="translate(246 259)" d="M-14 0L0 -10 14 0 0 10Z" fill="white" stroke="#794528" stroke-opacity=".42" stroke-width="2"/>
+ <path fill="#fff" d="M390 254h20v5h-20zM392 357h16v9l-8 6-8-6Z"/>
+ </svg>

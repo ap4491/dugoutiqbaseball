@@ -557,12 +557,14 @@ const buildReplaySteps = (g) => {
             (e.seq || []).forEach((lab) => {
                 if (lab === "ball")
                     b = Math.min(4, b + 1);
-                else if (lab === "strike" || lab === "foul tip")
+                else if (["strike","looking strike","swinging strike","foul tip"].includes(lab))
                     s = Math.min(3, s + 1);
                 else if (lab === "foul" && s < 2)
                     s += 1; // a foul can't be strike three
                 const text = lab === "ball" ? `Ball ${b}`
                     : lab === "strike" ? `Strike ${s}`
+                    : lab === "looking strike" ? `Strike ${s} (looking)`
+                    : lab === "swinging strike" ? `Strike ${s} (swinging)`
                         : lab === "foul tip" ? `Foul tip — strike ${s}`
                             : "Foul ball";
                 steps.push(Object.assign({}, ident, pre, { kind: "pitch", balls: b, strikes: s, text }));
@@ -1369,6 +1371,25 @@ const persistGames = (list) => {
             catch (_b) { }
         });
 };
+const GD_PATHS={
+ ball:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M5 5q8 7 0 14M19 5q-8 7 0 14',
+ diamond:'M12 2 2 12l10 10 10-10z M9 12l3-3 3 3-3 3z',
+ fan:'M8 8a6 6 0 0 0 0 8m8 0a6 6 0 0 0 0-8M5 5a10 10 0 0 0 0 14m14 0a10 10 0 0 0 0-14M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+ team:'M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 21v-2c0-6 16-6 16 0v2M17 4a4 4 0 0 1 0 8m2 3q4 1 3 6',
+ moon:'M21 14A9.6 9.6 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+ plus:'M12 4v16M4 12h16',close:'M5 5l14 14M5 19 19 5',undo:'M8 4 2 10l6 6M3 10h11q8 0 7 10',
+ swap:'M3 7h17l-4-4M21 17H4l4 4',flag:'M5 22V3q4-2 8 0t8 0v11q-4 2-8 0t-8 0',
+ dots:'M4 12h.2m7.8 0h.2m7.8 0h.2',move:'M12 2v20m-4-4 4 4 4-4M8 6l4-4 4 4M2 12h20m-4-4 4 4-4 4M6 8l-4 4 4 4',
+ expand:'M9 3H3v6M15 3h6v6M3 15v6h6M15 21h6v-6',
+ bat:'M4 18 15.8 3.6q2.6-3 5-.5t-.6 5L6 20M2 17l5 5M20 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+ list:'M9 6h12M9 12h12M9 18h12M3 6h1m-1 6h1m-1 6h1',
+ chart:'M3 9q9-12 18 0l-9 12zM8 17l4-4 4 4M12 13V6',
+ download:'M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5',edit:'M3 21l5-1L21 7l-4-4L4 16zM14 6l4 4',
+ check:'M3 13l6 6L21 5',book:'M12 6Q7 2 2 4v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15',
+ clock:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2',tune:'M3 7h3m4 0h11M3 17h11m4 0h3M6 4h4v6H6zM14 14h4v6h-4z'
+};
+
 function DugoutScorecard() {
     const [licensed, setLicensed] = useState(() => !!loadActivation());
     const [licenseKey, setLicenseKey] = useState("");
@@ -1467,7 +1488,6 @@ function DugoutScorecard() {
     const [tpMenu, setTpMenu] = useState(false); // triple play picker
     const [tpSel, setTpSel] = useState([]); // bases of the two runners retired
     const [rhbMenu, setRhbMenu] = useState(false); // runner hit by batted ball — pick which runner
-    const [kMenu, setKMenu] = useState(false); // strike three — called (looking) vs swinging
     const LIVE_KEY = "dugoutiq-live-v1";
     const loadLive = () => {
         try {
@@ -1572,10 +1592,10 @@ function DugoutScorecard() {
     };
     const [liveCopied, setLiveCopied] = useState(false);
     const [themeColor, setThemeColor] = useState(() => { try {
-        return localStorage.getItem("dugoutiq-theme-color") || "#1B57A0";
+        return localStorage.getItem("dugoutiq-theme-color") || "#fd7500";
     }
     catch (_a) {
-        return "#1B57A0";
+        return "#fd7500";
     } });
     const [themeLogo, setThemeLogo] = useState(() => { try {
         return localStorage.getItem("dugoutiq-theme-logo") || "";
@@ -4082,8 +4102,8 @@ function DugoutScorecard() {
         }
         else {
             g.strikes += 1;
-            const lbl = kind === "looking" ? "called strike" : kind === "swinging" ? "swinging strike" : "strike";
-            logPitch(g, "strike", `Strike ${g.strikes}${kind === "looking" ? " (looking)" : kind === "swinging" ? " (swinging)" : ""}`);
+            const lbl = kind === "looking" ? "looking strike" : kind === "swinging" ? "swinging strike" : "strike";
+            logPitch(g, lbl, `Strike ${g.strikes}${kind === "looking" ? " (looking)" : kind === "swinging" ? " (swinging)" : ""}`);
         }
     });
     const tapHBP = () => mutate((g) => {
@@ -5880,7 +5900,7 @@ function DugoutScorecard() {
     // Nearest base to an SVG point, or null if the point isn't near any bag.
     // Geometry-based hit-testing — robust on all touch devices, unlike
     // elementFromPoint (which misbehaves while a pointer is captured).
-    const BASE_XY = { first: { x: 172, y: 86 }, second: { x: 100, y: 14 }, third: { x: 28, y: 86 }, home: { x: 100, y: 158 } };
+    const BASE_XY = { first:{x:554,y:259}, second:{x:400,y:158}, third:{x:246,y:259}, home:{x:400,y:364} };
     const nearestBase = (pt) => {
         let best = null, bd = 1e9;
         Object.keys(BASE_XY).forEach((b) => {
@@ -5888,13 +5908,13 @@ function DugoutScorecard() {
             const d = dx * dx + dy * dy;
             if (d < bd) { bd = d; best = b; }
         });
-        return bd <= 34 * 34 ? best : null; // within ~34 SVG units of a bag
+        return bd <= 56 * 56 ? best : null; // within ~56 SVG units of a bag
     };
     const basePointerDown = (e) => {
         if (game.over)
             return;
         const p = svgPoint(e);
-        const base = nearestBase(p);
+        const base = e.target.closest?.("[data-base]")?.getAttribute("data-base") || nearestBase(p);
         if (!base || base === "home") {
             dragRef.current = null; // clear any stale gesture
             return; // pressed empty infield or home plate — ignore
@@ -5950,7 +5970,7 @@ function DugoutScorecard() {
         // A quick press is always a tap, even if the finger drifted past the
         // slop — this is what keeps a tablet tap from being read as a drag.
         const dt = (typeof performance !== "undefined" ? performance.now() : Date.now()) - (d.t0 || 0);
-        const quick = dt < 250;
+        const quick = dt < 250 && !nearestBase(svgPoint(e));
         if (!d.moved || quick) {
             // plain tap → menu (occupied) or place a runner (empty)
             if (d.occupied)
@@ -6597,9 +6617,9 @@ function DugoutScorecard() {
                     if (!r)
                         return false;
                     if (r.cr)
-                        return { n: `${outName(battingSide, r.cr.name, hideBat)} (CR)` };
+                        return { n: `${hideBat ? outName(battingSide,r.cr.name,true) : numLabel(r.cr.name || "Runner", r.cr.num)} (CR)` };
                     const p = (r.b != null && g.lineup[battingSide][r.b]) || null;
-                    return { n: p ? outName(battingSide, p.name, hideBat) : "" };
+                    return { n: p ? (hideBat ? outName(battingSide,p.name,true) : numLabel(p.name || "",p.num)) : "Runner" };
                 };
                 return { first: bs("first"), second: bs("second"), third: bs("third") };
             })(),
@@ -6607,7 +6627,8 @@ function DugoutScorecard() {
             onDeck: onDeck ? outName(battingSide, onDeck.name, hideBat) : "",
             pitches: fp ? fp.pitches || 0 : 0,
             pitcher: fp ? outName(fieldingSide, fp.name, hideFld) : "",
-            lastPlay: g.lastPlay || "",
+            lastPlay: scrub(g.lastPlay || ""),
+            clock: g.startedAt ? {elapsed:elapsedMs(g, Date.now()), asOf:Date.now(), paused:!!g.pausedAt} : null,
             // tournament context for the hub — team-level only, no player names
             ev: (game && game.eventName) || eventName || "",
             evlogo: evLogo || "", evtitle: evTitle || "",
@@ -7984,30 +8005,307 @@ function DugoutScorecard() {
         return React.createElement("span", { ref, className: "fit-name", style: { transform: `scale(${scale})` } }, name);
     };
     const Lamp = ({ on, color, mini }) => (React.createElement("span", { className: `lamp ${mini ? "mini" : ""} ${on ? "on " + color : ""}`, "aria-hidden": "true" }));
-    const Diamond = () => (React.createElement("svg", { ref: svgRef, viewBox: "0 -12 200 186", className: "diamond", role: "group", onPointerDown: basePointerDown, onPointerMove: basePointerMove, onPointerUp: basePointerUp, onPointerCancel: basePointerUp, "aria-label": "Baserunners \u2014 tap a base for options, drag a runner to move them" },
-        React.createElement("rect", { x: "0", y: "-12", width: "200", height: "186", fill: "transparent", "data-capture": "1" }),
-        React.createElement("path", { d: "M100 158 L172 86 L100 14 L28 86 Z", fill: "rgba(255,255,255,0.04)", stroke: "#3D6FB4", strokeWidth: "2", style: { pointerEvents: "none" } }),
-        themeLogo && (React.createElement("image", { href: themeLogo, x: "68", y: "54", width: "64", height: "64", opacity: "0.45", preserveAspectRatio: "xMidYMid meet", style: { pointerEvents: "none" } })),
-        [
-            { base: "first", x: 172, y: 86, lx: 152, ly: 91, anchor: "end" },
-            { base: "second", x: 100, y: 14, lx: 100, ly: 46, anchor: "middle" },
-            { base: "third", x: 28, y: 86, lx: 48, ly: 91, anchor: "start" },
-        ].map(({ base, x, y, lx, ly, anchor }) => (React.createElement("g", { key: base },
-            React.createElement("g", { transform: `translate(${x} ${y}) rotate(45)`, className: "basegrab", role: "button", "aria-label": `${baseLabel(base)} base — ${game.bases[base]
-                    ? `${runnerLabel(base)} on, tap for options or drag to move`
-                    : "empty, tap to place runner"}` },
-                React.createElement("rect", { x: "-13", y: "-13", width: "26", height: "26", rx: "3", "data-base": base, className: `basepad ${game.bases[base] ? "occ" : ""} ${drag && drag.moved && drag.from === base ? "dragging" : ""} ${drag && drag.moved && drag.occupied && drag.from !== base && !game.bases[base]
-                        ? "droptarget"
-                        : ""}` })),
-            game.bases[base] && (React.createElement("text", { x: lx, y: ly, textAnchor: anchor, className: "base-name" }, runnerLabel(base).slice(0, 10)))))),
-        React.createElement("g", { transform: "translate(100 158)" },
-            React.createElement("circle", { r: "17", fill: "transparent", "data-base": "home" }),
-            React.createElement("path", { d: "M-11 -6 L11 -6 L11 2 L0 11 L-11 2 Z", "data-base": "home", fill: "#FFFFFF", opacity: drag && drag.moved ? "1" : "0.85", className: drag && drag.moved ? "home-hot" : "" })),
-        drag && drag.moved && drag.occupied && (React.createElement("circle", { cx: drag.x, cy: drag.y, r: "11", className: "ghost-runner" }))));
+    // Game Day interface. The scoring, saving, relay and report handlers stay in DugoutScorecard.
+    const [gdMenu, gdSetMenu] = useState("");
+    const [gdTab, gdSetTab] = useState(0);
+    const [gdLarge, gdSetLarge] = useState(false);
+    const [gdNight, gdSetNight] = useState(()=>{try{return localStorage.getItem("dugoutiq-night-v1")==="1"}catch{return false}});
+    useEffect(()=>{document.documentElement.dataset.mode=gdNight?"night":"day";try{localStorage.setItem("dugoutiq-night-v1",gdNight?"1":"0")}catch{}},[gdNight]);
+    useEffect(()=>{gdSetMenu(""); gdSetTab(0);gdSetLarge(false)},[phase,game?.id]);
+    useEffect(()=>{if(!gdMenu)return; const close=e=>{if(e.key==="Escape")gdSetMenu("")};window.addEventListener("keydown",close);return ()=>window.removeEventListener("keydown",close)},[gdMenu]);
+    const gdEl=React.createElement;
+    const gdIcon=(name,size=19)=>gdEl("svg",{width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:name==="dots"?4:1.9,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true},gdEl("path",{d:GD_PATHS[name]}));
+    const gdBtn=(txt,fn,cls="",ic="",disabled=false,title="")=>gdEl("button",{type:"button",className:"u-btn "+cls,onClick:fn,disabled,title:title||undefined,"aria-label":title||undefined},ic&&gdIcon(ic),txt);
+    const gdHome=()=>{                        setFxSheet(null); setTeamForm(null);
+                        if (phase !== "setup") setPhase("setup");
+                        setHomeMode(true);
+                        try { localStorage.setItem("dugoutiq-home-v1", "1"); } catch (_a) { }
+                        // If this game belongs to one of your clubs, Home means that
+                        // club's page — not the top menu two taps away from it.
+                        const mineNow = teams2.filter((x) => x.isMine);
+                        const own = mineNow.find((x) => lcName(x.name) === lcName(teams.away.name)
+                            || lcName(x.name) === lcName(teams.home.name));
+                        setTeamPage(own ? own.id : null);
+                        if (own) setTeamTab("schedule");
+    };
+    const fanPanel = useRef(null), fanFrame = useRef(null);
+    const showFans = () => {
+        setLiveOpen(false); setShareOpen(false);
+        gdSetMenu("fans");
+    };
+    const sendFanView = () => {
+        const view=fanFrame.current?.contentWindow;
+        if (view && game && typeof view.showGamePreview==="function") {
+            const snap=buildLiveSnap();
+            view.showGamePreview(snap);
+        }
+    };
+    useEffect(()=>{
+        if(gdMenu!=="fans" || !fanPanel.current) return;
+        const panel=fanPanel.current;
+        panel.showModal();
+        const hist=window.history;
+        let pushed=false;
+        const leave=()=>{pushed=false;gdSetMenu("")};
+        try{
+            hist.pushState({gdSpectator:true},"",location.href);
+            pushed=true;
+            window.addEventListener("popstate",leave);
+        }catch{}
+        return ()=>{
+            window.removeEventListener("popstate",leave);
+            panel.close();
+            if(pushed&&hist.state?.gdSpectator)hist.back();
+        };
+    },[gdMenu]);
+    useEffect(()=>{if(gdMenu==="fans") sendFanView()},[gdMenu,game,teams,liveVideo]);
+    const gdHeader=()=>{
+        const h=gdEl,playing=phase==="game"&&game;
+        return h("header",{className:"u-header"},h("div",{className:"u-head"},
+          h("div",{className:"u-brand"},h("img",{src:"logo.png",alt:"DugoutIQ"})),
+          licensed&&h("nav",{className:"u-nav"},
+             gdBtn(playing?"Scorekeeper":game?"Resume":"Scorekeeper",()=>{if(game)setPhase("game");else setHomeMode(false);window.scrollTo(0,0)},playing||!homeMode?"sel":"","diamond"),
+             playing?gdBtn("Fan view",showFans,"","fan"):gdBtn("Games",()=>setGamesOpen(true),"","book"),
+             gdBtn("Team hub",gdHome,phase==="setup"&&homeMode?"sel":"","team")),
+          h("div",{className:"u-actions"},
+            gdBtn("",()=>gdSetNight(n=>!n),"u-icon",gdNight?"sun":"moon",false,gdNight?"Daylight mode":"Night mode"),
+            licensed&&gdBtn("",()=>setSettingsOpen(true),"u-icon","tune",false,"Settings"),
+            licensed&&gdBtn("New game",()=>game?setConfirmNew(true):setHomeMode(false),"u-primary u-new","plus"))));
+    };
+    const gdPitchClass = label => /^ball(?: |$)/i.test(label) ? "pitch-ball" :
+        /^(?:(?:swinging|looking|called) )?strike|strikes out/i.test(label) ? "pitch-strike" : "";
+    const gdScorer=()=>{
+      const h=gdEl,b=gdBtn,ic=gdIcon,sd=battingSide,fs=fieldingSide;
+      const p=curP(game,fs), pc=p.pitches, status=pitchStatus(pc);
+      const order=game.lineup?game.lineup[sd]:teams[sd].lineup,idx=game.batter[sd],next=(idx+1)%order.length;
+      const openPitch=()=>setPitchMenuSide(fs);
+      const lineEdit=(side)=>{setSubSide(side);setSubSlot(null);captureNameBase();setSubMenu(true)};
+      const nt=division&&pc>0&&!p.lastB?nextThresholdFor(division,pc):null;
+      const near=nt!=null&&nt-pc<=3;
+      const label=status==="over"?"At limit":near?(pc>=nt?"At ":"Near ")+nt:pitchLimit>0?(pitchLimit-pc)+" remaining":"No limit";
+      const lastButton=()=>b(p.lastB?"Marked at "+p.lastB.at:"Last batter",p.lastB?openPitch:callLastBatter,"u-link u-last","flag",pc<=0||game.over);
+      const meter=()=>pitchLimit>0&&h("div",{className:"u-meter "+status},h("i",{style:{width:Math.min(100,pc/pitchLimit*100)+"%"}}));
+      const club=(side)=>{
+        const t=teams[side],away=side==="away";
+        return h("button",{className:"u-club "+side,title:"Edit "+t.name+" lineup",onClick:()=>lineEdit(side)},
+           t.logo?h("img",{src:t.logo,alt:""}):h("span",{className:"u-crest",style:{background:teamColor(side)}},autoAbbr(t.name||side).slice(0,3)),
+           h("div",null,h("small",null,side),h("strong",null,t.name||side)),h("b",null,totals(side)));
+      };
+      const board=h("section",{className:"u-board","aria-label":"Scoreboard"},
+        h("div",{className:"u-match"},club("away"),
+         h("div",{className:"u-inn"},
+           h("span",{className:"u-live"},game.over?"Final":game.pausedAt?"Delay":"Live"),
+           h("strong",null,game.half==="top"?"▲ Top ":"▼ Bot ",game.inning),
+           game.startedAt&&(!game.over||game.endedAt)&&h("button",{className:"u-clock",onClick:()=>{if(!game.over)game.pausedAt?resumeClock():setDelayMenu(true)},title:"Game clock · tap to pause or resume"},fmtDur(elapsedMs(game,clockTick)))),
+         club("home")),
+        h("div",{className:"u-count",role:"status","aria-label":`${game.balls} balls, ${game.strikes} strikes, ${game.outs} outs`},
+         ["balls","strikes","outs"].map(k=>h("div",{key:k},h("small",null,k),h("span",null,Array.from({length:k==="balls"?3:2},(_,i)=>h("i",{key:i,className:i<game[k]?"on":""})))))));
+      const person=(title,pl,side,sub)=>h("div",{className:"u-person"},
+          h("svg",{viewBox:"0 0 58 55",className:"u-jersey",style:{color:teamColor(side)},"aria-hidden":true},
+          h("path",{fill:"currentColor",stroke:"#7a90ad",strokeWidth:.4,d:"M19 2q10 8 20 0l12 6 7 14-10 5-3-5v30H13V22l-3 5-10-5L7 8Z"}),
+          h("path",{d:"M19 3Q29 20 39 3M2 19l10 5m44-5-10 5",stroke:"white",strokeWidth:2,fill:"none",opacity:.85}),
+          h("text",{x:29,y:40,textAnchor:"middle",fill:"white",style:{font:"bold "+(String(pl.num||"").length>2?17:24)+"px Cond",paintOrder:"stroke",stroke:"#0003",strokeWidth:1}},pl.num||pl.pos||"")),
+          h("div",null,h("small",null,title),h("strong",null,pl.name),h("div",{className:"u-meta"},sub)));
+      const batterInfo=(i,full)=>{const s=game.stats[sd][i];return [order[i].pos,s.h+" for "+s.ab,full&&s.rbi+" RBI"].filter(Boolean).join(" · ")};
+      const displayField=()=>h("div",{className:"u-park"},
+          h("svg",{ref:svgRef,viewBox:"0 0 800 415",preserveAspectRatio:"none",role:"group",onPointerDown:basePointerDown,onPointerMove:basePointerMove,onPointerUp:basePointerUp,onPointerCancel:()=>setDragBoth(null),"aria-label":"Tap a base for options or drag runners"},
+            themeLogo&&h("image",{href:themeLogo,x:350,y:207,width:100,height:88,opacity:.42,pointerEvents:"none"}),
+            ["first","second","third"].map(base=>{
+              const {x,y}=BASE_XY[base],r=game.bases[base],pl=r&&(r.cr||order[r.b]),name=r?numLabel(runnerLabel(base),pl?.num):"";
+              const show=name.length>14?name.slice(0,13)+"…":name;
+              return h("g",{key:base,transform:`translate(${x} ${y})`,"data-base":base,role:"button",tabIndex:game.over?-1:0,"aria-label":baseLabel(base)+" base "+(name||"empty"),onKeyDown:e=>{if(!game.over&&["Enter"," "].includes(e.key)){e.preventDefault();if(r)openBaseMenu(base);else mutate(g=>{g.bases[base]={b:null,rp:curPIdx(g,fs)};logPlay(g,"Runner placed on "+baseLabel(base))})}}},
+                 h("circle",{r:36,fill:"transparent"}),
+                 r&&h("rect",{x:-14,y:-14,width:28,height:28,rx:4,transform:"rotate(45)",fill:"#fd7500",stroke:"white",strokeWidth:4}),
+                 drag?.moved&&!r&&h("circle",{r:24,fill:"#ffffff55",stroke:"white",strokeWidth:3}),
+                 r&&h("foreignObject",{x:-132,y:-104,width:264,height:80,className:"u-fo"},h("div",{className:"u-tagwrap"},h("span",{className:"u-tag"},show))));
+            }),
+            drag?.moved&&drag.occupied&&h("circle",{cx:drag.x,cy:drag.y,r:21,fill:"#fd7500",stroke:"white",strokeWidth:4,pointerEvents:"none"})),
+          !game.over&&b("Manage runners",()=>gdSetMenu("runners"),"u-fieldtool","move"),
+          b("",()=>gdSetLarge(v=>!v),"u-expand",gdLarge?"close":"expand",false,gdLarge?"Collapse diamond":"Expand diamond"));
+      const picker=()=>{
+        if(!gdMenu)return null;
+        if(gdMenu==="fans")return h("dialog",{className:"u-fan-panel",ref:fanPanel,"aria-label":"Fan view",onCancel:e=>{e.preventDefault();gdSetMenu("")}},
+            h("div",{className:"u-fan-bar"},b("Back to scorekeeper",()=>gdSetMenu(""),"u-btn-return","diamond"),b(liveCode?"Live link":"Share live",()=>{gdSetMenu("");if(liveCode)setLiveOpen(true);else gdSetMenu("broadcast")},"u-primary")),
+            h("iframe",{ref:fanFrame,title:"Fan scoreboard",src:"spectate.html#coach",onLoad:sendFanView,allowFullScreen:true}));
+        if(gdMenu==="broadcast")return h("div",{className:"modal-back",onClick:()=>gdSetMenu("")},h("div",{className:"modal u-dialog",role:"dialog","aria-modal":true,onClick:e=>e.stopPropagation()},h("div",{className:"u-row"},h("h3",null,"Fan view"),b("",()=>gdSetMenu(""),"u-icon","close",false,"Close")),h("p",null,"Starting a live link sends game updates to the spectator page. Anyone with the link can follow the play-by-play. Check your team’s name display settings first."),h("div",{className:"u-options"},b("Start live link",()=>{gdSetMenu("");startLive()},"u-primary"),b("Cancel",()=>gdSetMenu(""),"u-soft"))));
+        const entry=(title,fn,disabled=false,cls="")=>h("button",{key:title,className:"u-btn u-opt "+cls,disabled,onClick:()=>{gdSetMenu("");fn()}},title);
+        const occupied=game.bases.first||game.bases.second||game.bases.third;
+        const group=(title,...buttons)=>h("section",null,h("small",null,title),h("div",{className:"u-options"},...buttons));
+        return h("div",{className:"modal-back",onClick:()=>gdSetMenu("")},h("div",{className:"modal u-dialog",role:"dialog","aria-modal":true,onClick:e=>e.stopPropagation()},
+          h("div",{className:"u-row"},h("h3",null,({play:"Ball in play",more:"More actions",runners:"Manage runners"})[gdMenu]),b("",()=>gdSetMenu(""),"u-icon","close",false,"Close")),
+          gdMenu==="play"?h(React.Fragment,null,
+            group("Hits",entry("Single",()=>openFieldHit("Single","Tap where the ball was hit.",loc=>playHit(1,"single",loc))),entry("Double",()=>openFieldHit("Double","Tap where the ball was hit.",loc=>playHit(2,"double",loc))),entry("Triple",()=>openFieldHit("Triple","Tap where the ball was hit.",loc=>playHit(3,"triple",loc))),entry("Home run",()=>setHrMenu(true))),
+            group("Outs",entry("Groundout",()=>openFieldPick("groundout",false)),entry("Flyout",()=>openFieldPick("flyout",false)),entry("Pop up",()=>setPopMenu(true)),entry("Lineout",()=>openFieldPick("lineout",false)),entry("Strikeout",()=>playOut("strikeout",true)),entry("Double play",()=>setDpMenu(true),game.outs>=2||!occupied)),
+            group("Other outcomes",entry("Fielder’s choice",()=>setFcMenu(true),!occupied),entry("Sacrifice",()=>setSacMenu(true),!occupied),entry("Error",()=>askError("Error",ek=>openFieldOne(ek==="t"?"Throwing error":ek==="f"?"Fielding error":"Error","Tap the fielder charged with it.",pos=>playError(pos,ek)))),entry("Other plays",()=>setMoreMenu(true))))
+          :gdMenu==="more"?h(React.Fragment,null,
+            group("At the plate",entry("Foul tip",tapFoulTip),entry("Hit by pitch",tapHBP),entry("Intentional walk",tapIBB),entry("Other plays",()=>setMoreMenu(true))),
+            group("Game management",entry("Add run",()=>adjustRun(1)),entry("Remove run",()=>adjustRun(-1)),entry("Edit lineup",()=>lineEdit(sd)),entry("Pitcher options",openPitch),entry("End half",manualEndHalf),entry("Call it final",endGame)),
+            group("Reports",entry("Pitch count sheet",()=>setSheetOpen(true)),entry("Share & export",()=>setShareOpen(true))))
+          :group("Choose an occupied base",...["first","second","third"].map(k=>entry(baseLabel(k)+" · "+(runnerLabel(k)||"Empty"),()=>openBaseMenu(k),!game.bases[k]))),
+          gdMenu==="runners"&&h("p",null,"Tap an empty base on the field to add a runner. Drag a runner to home plate to score.")));
+      };
+      const pitchCard=h("section",{className:"u-card u-pitch"},
+         h("div",{className:"u-row"},person("Pitching",p,fs,`${ipDisplay(p.outs)} IP · ${p.h} H · ${p.r} R · ${p.bb} BB · ${p.k} K`),b("Change",openPitch,"u-soft","swap")),
+         h("div",{className:"u-row u-limit"},"Pitch count",h("strong",null,pc,pitchLimit>0&&h("em",null," / "+pitchLimit))),
+         meter(),h("div",{className:"u-row u-remaining"},h("span",{className:near||status?"u-"+(status||"warn"):""},label),lastButton()));
+      const controls=h("section",{className:"u-card u-control"},
+         h("div",{className:"u-row"},h("h2",null,"Record pitch"),h("div",{className:"u-mobile"},lastButton()),b("Undo",undo,"u-link","undo",!history.length)),
+         h("div",{className:"u-calls"},b("Ball",tapBall,"u-ball"),...["swinging","looking"].map(kind=>h("button",{key:kind,type:"button",className:"u-btn u-strike",onClick:()=>tapStrike(kind),"aria-label":kind==="swinging"?"Swinging strike":"Looking strike"},h("span",null,kind==="swinging"?"Swinging":"Looking"),h("span",null,"Strike"))),b("Foul",tapFoul,"u-foul")),
+         h("div",{className:"u-plays"},b("In play",()=>gdSetMenu("play"),"u-primary","bat"),b("More",()=>gdSetMenu("more"),"u-soft","dots")));
+      const alerts=game.over?null:h("div",{className:"u-alerts"},
+                    !game.over && (() => {
+                        const bad = ["away", "home"].map((sd) => ({ sd, names: catcherViolations(sd) })).filter((x) => x.names.length);
+                        if (!bad.length)
+                            return null;
+                        return React.createElement("div", { className: "cp-banner rule" },
+                            React.createElement("span", null, "\u26A0 ",
+                                React.createElement("strong", null, bad.map((x) => `${x.names.join(", ")} (${teams[x.sd].name})`).join(" \u00b7 ")),
+                                (CATCH_AFTER_PITCH_MIN[division] > 1
+                                    ? " \u2014 41+ pitches today, can't catch (LL Reg VI)"
+                                    : " pitched today \u2014 can't catch (BNS 5.2.7.21)")));
+                    })(),
+                    game.coachPitch && !game.over && (React.createElement("div", { className: "cp-banner" },
+                        React.createElement("span", null, "Coach pitch \u00b7 ",
+                            React.createElement("strong", null, `${game.coachPitch.left} attempt${game.coachPitch.left === 1 ? "" : "s"} left`)),
+                        React.createElement("span", { className: "cp-acts" },
+                            React.createElement("button", { className: "dg ghost", onClick: coachPitchMiss, disabled: game.coachPitch.left <= 0 }, "Miss / foul"),
+                            React.createElement("button", { className: "dg outb", onClick: coachPitchOut }, "Out on attempts")))),
+                    game.openK && !game.over && (React.createElement("div", { className: "cp-banner d3k" },
+                        React.createElement("span", null, "Dropped 3rd strike \u00b7 ", React.createElement("strong", null, "batter reached?")),
+                        React.createElement("span", { className: "cp-acts" },
+                            React.createElement("button", { className: "dg ghost", onClick: () => d3kReach() }, "Safe at 1st"),
+                            React.createElement("button", { className: "dg ghost", onClick: () => openFieldOne("Reached on an error", "Tap the fielder who made the error (2 = catcher's throw, 3 = dropped at first).", (pos) => d3kReach(pos)) }, "Safe on error"),
+                            React.createElement("button", { className: "dg ghost", onClick: () => openFieldSeq("Thrown out", "Tap the throw in order \u2014 e.g. 2-3 for catcher to first.", (note) => kThrowNote(note)) }, "Thrown out")))),
+                    game.openTag &&
+                        !game.over &&
+                        game.openTag.kind === "dp" &&
+                        game.bases.third && (React.createElement("button", { className: "d3k-banner tagup", onClick: dpScore },
+                        "Run score from third? ",
+                        React.createElement("strong", null, "Tap to score \u2014 no RBI on a DP"))),
+                    game.openTag &&
+                        !game.over &&
+                        game.openTag.kind === "ground" &&
+                        game.bases.third && (React.createElement("button", { className: "d3k-banner tagup", onClick: groundScore },
+                        "Run score from third? ",
+                        React.createElement("strong", null, "Tap to score + RBI"))),
+                    game.openTag &&
+                        !game.over &&
+                        game.openTag.kind !== "ground" &&
+                        (game.bases.first || game.bases.second || game.bases.third) && (React.createElement("button", { className: "d3k-banner tagup", onClick: () => setTagMenu(true) },
+                        "Runner tag up? ",
+                        React.createElement("strong", null, "Advance on the catch \u2014 tap here"))),
+      );
+      const lines=React.createElement("div", { className: "linescore-wrap" },
+                    React.createElement("table", { className: "linescore" },
+                        React.createElement("thead", null,
+                            React.createElement("tr", null,
+                                React.createElement("th", null),
+                                game.linescore.map((_, i) => (React.createElement("th", { key: i }, i + 1))),
+                                React.createElement("th", null, "R"),
+                                React.createElement("th", null, "H"),
+                                React.createElement("th", null, "E"))),
+                        React.createElement("tbody", null, ["away", "home"].map((side) => (React.createElement("tr", { key: side },
+                            React.createElement("td", { className: "tm" }, teams[side].name.slice(0, 12)),
+                            game.linescore.map((r, i) => (React.createElement("td", { key: i, className: i === game.inning - 1 && side === battingSide && !game.over
+                                    ? "cur"
+                                    : "" }, side === "home" && r.homeX ? "X" : r[side] === null ? "" : r[side]))),
+                            React.createElement("td", { className: "rhe" }, totals(side)),
+                            React.createElement("td", { className: "rhe" }, game.hits[side]),
+                            React.createElement("td", { className: "rhe" }, game.errors[side])))))));
+      const lineup=!game.over && (React.createElement("div", { className: "lineup-wrap" },
+                    React.createElement("div", { className: "lineup-head" },
+                        React.createElement("span", null,
+                            teams[battingSide].name,
+                            " \u2014 batting order"),
+                        React.createElement("span", { className: "lh-stats" },
+                            React.createElement("i", null, "H-AB"),
+                            React.createElement("i", null, "R"),
+                            React.createElement("i", null, "RBI"),
+                            React.createElement("i", null, "BB"),
+                            React.createElement("i", null, "K"))),
+                    React.createElement("table", { className: "lineup" },
+                        React.createElement("tbody", null,
+                            (game.lineup ? game.lineup[battingSide] : teams[battingSide].lineup).map((p, i) => {
+                                const s = game.stats[battingSide][i];
+                                return (React.createElement("tr", { key: i, className: i === game.batter[battingSide] ? "cur" : "", onClick: () => setBatterIndex(i) },
+                                    React.createElement("td", { className: "num" }, i + 1),
+                                    React.createElement("td", null,
+                                        p.name,
+                                        p.pos ? ` · ${p.pos}` : ""),
+                                    React.createElement("td", { className: "stat" },
+                                        React.createElement("i", { className: "hab" }, `${s.h}-${s.ab}`),
+                                        React.createElement("i", null, s.r),
+                                        React.createElement("i", null, s.rbi),
+                                        React.createElement("i", null, s.bb),
+                                        React.createElement("i", null, s.k))));
+                            }),
+                            game.subs &&
+                                game.subs[battingSide].map((p, i) => (React.createElement("tr", { key: `sub${i}`, className: "retired" },
+                                    React.createElement("td", { className: "num" }, p.slot + 1),
+                                    React.createElement("td", null,
+                                        p.name,
+                                        p.pos ? ` · ${p.pos}` : "",
+                                        " ",
+                                        React.createElement("em", null, "(out)")),
+                                    React.createElement("td", { className: "stat" },
+                                        React.createElement("i", { className: "hab" }, `${p.h}-${p.ab}`),
+                                        React.createElement("i", null, p.r),
+                                        React.createElement("i", null, p.rbi),
+                                        React.createElement("i", null, p.bb),
+                                        React.createElement("i", null, p.k)))))))));
+      const gameLog=(React.createElement("div", { className: "gamelog" }, [...game.log].reverse().map((e, idx) => e.type === "pa" ? (React.createElement("div", { className: "log-row pa", key: game.log.length - idx },
+                        React.createElement("span", { className: "log-inn" },
+                            e.h === "top" ? "T" : "B",
+                            e.i),
+                        React.createElement("span", { className: "log-txt" },
+                            React.createElement("strong", null, logBatterLabel(e)),
+                            " ",
+                            // pitches and mid-at-bat events, in the order they happened:
+                            // ball - runners advance on a wild pitch - ball - strike
+                            (() => {
+                                const seq = e.seq || [];
+                                const mids = (e.mid || []).map((m, mi) => (typeof m === "string"
+                                    ? { t: m, at: seq.length, mi }
+                                    : { t: m.t, at: m.at == null ? seq.length : m.at, mi }));
+                                const out = [];
+                                seq.forEach((lab, i) => {
+                                    mids.filter((m) => m.at === i).forEach((m) => out.push(React.createElement("span", { className: "log-mid", key: `m${m.mi}` }, m.t)));
+                                    out.push(React.createElement("span", { className: "log-seq "+gdPitchClass(lab), key: `s${i}` }, lab.charAt(0).toUpperCase()+lab.slice(1), " · "));
+                                });
+                                mids.filter((m) => m.at >= seq.length).forEach((m) => out.push(React.createElement("span", { className: "log-mid", key: `m${m.mi}` }, m.t)));
+                                return out;
+                            })(),
+                            React.createElement("span", { className: e.result ? "log-res" : "log-open" }, e.result || "batting…")))) : (React.createElement("div", { className: `log-row ${e.k}`, key: game.log.length - idx },
+                        React.createElement("span", { className: "log-inn" },
+                            e.h === "top" ? "T" : "B",
+                            e.i),
+                        React.createElement("span", { className: "log-txt" }, e.t))))));
+      const tab=game.over&&gdTab===1?2:gdTab;
+      return h("main",{className:"u-game"},
+         board,
+         h("div",{className:"u-grid"+(gdLarge?" u-large":"")+(game.over?" u-final":"")},
+           h("section",{className:"u-card u-diamond"},displayField(),
+             !game.over&&h("div",{className:"u-duel"},
+               h("button",{onClick:openBatterMenu,title:"Batter options"},person("At bat",order[idx],sd,batterInfo(idx,true))),
+               h("button",{className:"u-deck",onClick:()=>lineEdit(sd),title:"Edit lineup"},person("On deck",order[next],sd,batterInfo(next,false))),
+               h("button",{className:"u-mobile",onClick:openPitch},person(h(React.Fragment,null,"Pitching ",ic("swap",12)),p,fs,h(React.Fragment,null,h("b",{className:near||status?"u-"+(status||"warn"):""},pc+(pitchLimit>0?" / "+pitchLimit:"")+" pitches"),near&&h("b",{className:"u-warn"}," · "+label),meter()))))),
+           game.over?h("section",{className:"u-card u-finalboard"},h("h2",null,"Final score"),lines,b("Pitch count sheet",()=>setSheetOpen(true),"u-soft","list"),b("Share recap",()=>setShareOpen(true),"u-primary","fan")):
+           h("aside",null,pitchCard,alerts,controls)),
+         h("section",{className:"u-card u-book"},
+           h("div",{className:"u-row u-tabs"},h("div",null,...["Play-by-play","Lineup","Line score"].map((title,i)=>game.over&&i===1?null:b(title,()=>gdSetTab(i),tab===i?"sel":"",["list","team","chart"][i]))),
+           b(tab===0?"Edit plays":tab===1?"Edit lineup":"Reports",()=>tab===0?setPbpOpen(true):tab===1?lineEdit(sd):setShareOpen(true),"u-link")),
+           tab===0?h(React.Fragment,null,h("button",{className:"u-ticker "+gdPitchClass(game.lastPlay),onClick:()=>setPbpOpen(true)},h("small",null,"Latest"),game.lastPlay),gameLog):tab===1?lineup:lines),
+         h("div",{className:"u-tools"},b("Saved games",()=>setGamesOpen(true),"u-soft","book"),b("Share & export",()=>setShareOpen(true),"u-soft","fan"),b("Pitch sheet",()=>setSheetOpen(true),"u-soft","list"),b("Stats",()=>{setSitSide(sd);setSitBi(null);setSitOpen(true)},"u-soft","chart"),
+           game.over?b("Decisions",()=>setDecisionsOpen(true),"u-soft"):b("End half",manualEndHalf,"u-soft"),
+           game.over?b("Undo final",undo,"u-soft","undo",!history.length):b("Call it final",endGame,"u-soft")),
+         picker());
+    };
+
+
     /* ---------------- render ---------------- */
-    return (React.createElement("div", { className: "dg-root", style: { "--accent": themeColor } },
+    return (React.createElement("div", { className: "dg-root gd-root" + (gdNight ? " is-dark" : "") + (phase==="game" ? " scoring" : ""), style: { "--accent": themeColor } },
         React.createElement("style", null, `
-        @import url('https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;700;800&family=Roboto+Mono:wght@500;700&display=swap');
+
 
         .dg-root {
           --navy: #1D2D5C;
@@ -8018,7 +8316,7 @@ function DugoutScorecard() {
           --powder: #A9C5E8;
           --red: #E8291C;
           --amberw: #F5C518;
-          --accent: #1B57A0;
+          --accent: #fd7500;
           min-height: 100vh;
           background:
             radial-gradient(1200px 600px at 50% -10%, var(--accent) 0%, var(--navy) 55%, var(--navy-deep) 100%);
@@ -8899,26 +9197,9 @@ function DugoutScorecard() {
         @media (prefers-reduced-motion: reduce) { .dg-root * { transition: none !important; } }
       `),
         React.createElement("div", { className: "shell" },
-            React.createElement("div", { className: (licensed && phase === "setup" && homeMode) ? "brand big" : "brand" },
-                React.createElement("img", { src: LOGO, alt: "DugoutIQ \u2014 Manage the Game", className: "brand-logo" }),
-                // Home, mirroring the gear. A game in progress is left running —
-                // it comes back from the Resume card on the home screen.
-                licensed && !(phase === "setup" && homeMode) && (React.createElement("button", { className: "home-btn", onClick: () => {
-                        setFxSheet(null); setTeamForm(null);
-                        if (phase !== "setup") setPhase("setup");
-                        setHomeMode(true);
-                        try { localStorage.setItem("dugoutiq-home-v1", "1"); } catch (_a) { }
-                        // If this game belongs to one of your clubs, Home means that
-                        // club's page — not the top menu two taps away from it.
-                        const mineNow = teams2.filter((x) => x.isMine);
-                        const own = mineNow.find((x) => lcName(x.name) === lcName(teams.away.name)
-                            || lcName(x.name) === lcName(teams.home.name));
-                        setTeamPage(own ? own.id : null);
-                        if (own) setTeamTab("schedule");
-                    }, "aria-label": "Home", title: "Home" }, "\u2302")),
-                licensed && (React.createElement("button", { className: "gear-btn", onClick: () => setSettingsOpen(true), "aria-label": "Settings", title: "Settings" }, "\u2699\uFE0F"))),
+            gdHeader(),
             !licensed && (React.createElement("div", { className: "setup-card license-card" },
-                React.createElement("h2", null, "Activate DugoutIQ"),
+                gdEl("div",{className:"u-licenseArt"}),React.createElement("h2", null, "Activate DugoutIQ"),
                 React.createElement("p", { className: "license-sub" }, "Enter the license key from your purchase receipt. You only do this once \u2014 after activation the app works fully offline."),
                 React.createElement("input", { className: "dg-in license-in", value: licenseKey, onChange: (e) => setLicenseKey(e.target.value), onKeyDown: (e) => e.key === "Enter" && activate(), placeholder: "XXXXXXXX-XXXXXXXX-XXXXXXXX", "aria-label": "License key", autoComplete: "off" }),
                 licenseErr && React.createElement("div", { className: "license-err" }, licenseErr),
@@ -8986,7 +9267,7 @@ function DugoutScorecard() {
                     return (y.savedAt || y.id || 0) - (x.savedAt || x.id || 0);
                 }).slice(0, 3);
                 return React.createElement(React.Fragment, null,
-                    React.createElement("div", { className: "home-wrap" },
+                    React.createElement("div", { className: "home-wrap" },gdEl("h1",{className:"u-pageTitle"},"Team hub"),
                         // A game left open stays open — leaving the scoring screen
                         // must never be the thing that loses it.
                         game && React.createElement("div", { className: "resume-card" },
@@ -9053,7 +9334,7 @@ function DugoutScorecard() {
                             React.createElement("b", null, games.length ? `${games.length} \u203a` : "\u203a")),
                         React.createElement("button", { className: "dg ghost", style: { width: "100%", marginTop: 26, fontSize: 12 }, onClick: () => { setHomeMode(false); try { localStorage.setItem("dugoutiq-home-v1", "0"); } catch (_a) { } } }, "Use the old setup screen")));
             })(),
-            licensed && phase === "setup" && !homeMode && (React.createElement(React.Fragment, null,
+            licensed && phase === "setup" && !homeMode && (React.createElement(React.Fragment, null,gdEl("h1",{className:"u-pageTitle"},"Game setup"),
                 React.createElement("div", { className: "btnrow", style: { marginBottom: 14, display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" } },
                     React.createElement("button", { className: "dg ghost", onClick: () => { setHomeMode(true); try { localStorage.setItem("dugoutiq-home-v1", "1"); } catch (_a) { } } }, "← Team home"),
                     React.createElement("button", { className: "dg ghost", onClick: () => setGamesOpen(true) },
@@ -9065,8 +9346,7 @@ function DugoutScorecard() {
                             setSeasonSort({ col: "ab", dir: -1 });
                             setSeasonOpen(true);
                         } }, "\uD83D\uDCCA Season stats")),
-                    React.createElement("label", { style: { display: "inline-flex", alignItems: "center", gap: 8, color: "var(--powder)", fontSize: 14 } },
-                        "Game date",
+                    React.createElement("label", { className:"u-date" }, "Game date",
                         React.createElement("input", { type: "date", className: "dg-in", style: { width: "auto" }, value: gameDate, onChange: (e) => setGameDate(e.target.value), "aria-label": "Game date" }),
                         React.createElement("input", { type: "time", className: "dg-in", style: { width: "auto" }, value: gameTime, onChange: (e) => setGameTime(e.target.value), "aria-label": "Game time" }),
                         React.createElement("input", { className: "dg-in", style: { width: "auto", minWidth: 110 }, placeholder: "Field", value: fieldName, onChange: (e) => setFieldName(e.target.value), "aria-label": "Field or diamond" }))),
@@ -9186,279 +9466,7 @@ function DugoutScorecard() {
                 setupMsg && React.createElement("div", { className: "setup-msg" }, setupMsg),
                 React.createElement("div", { style: { marginTop: 10 } },
                     React.createElement("button", { className: "dg hit", style: { width: "100%", fontSize: 20, padding: "14px 0" }, onClick: playBall }, "\u26BE Play Ball")))),
-            licensed && phase === "game" && game && (React.createElement(React.Fragment, null,
-                game.over && React.createElement("div", { className: "final-banner" }, "Final"),
-                React.createElement("div", { className: "board" },
-                    React.createElement("div", { className: `team-cell ${battingSide === "away" && !game.over ? "atbat" : ""}`, style: Object.assign({ cursor: "pointer" }, (battingSide === "away" && !game.over ? { borderColor: teamColor("away") } : {})), onClick: () => { setSubSide("away"); setSubSlot(null); captureNameBase(); setSubMenu(true); }, title: "Edit lineup" },
-                        teams.away.logo
-                            ? React.createElement("div", { className: "tname logo-only" }, React.createElement("img", { src: teams.away.logo, className: "tlogo-lg", alt: teams.away.name }))
-                            : React.createElement("div", { className: "tname", style: { color: teamColor("away") } }, React.createElement(FitName, { name: teams.away.name })),
-                        React.createElement("div", { className: "tscore" }, totals("away"))),
-                    React.createElement("div", { className: "inning-cell" },
-                        React.createElement("div", { className: "arrow" }, game.half === "top" ? "▲" : "▽"),
-                        React.createElement("div", { className: "num" }, game.inning),
-                        React.createElement("div", { className: "lbl" }, game.half === "top" ? "TOP" : "BOT"),
-                        game.startedAt && (!game.over || game.endedAt) && React.createElement("button", {
-                            className: `gclock ${game.pausedAt ? "paused" : ""}`,
-                            onClick: () => { if (game.over) return; if (game.pausedAt) resumeClock(); else setDelayMenu(true); },
-                            title: game.pausedAt ? `${game.pauseWhy || "Delay"} \u2014 tap to resume` : "Game time \u00b7 tap to stop the clock",
-                        }, game.pausedAt ? "\u23F8 " + fmtDur(elapsedMs(game, clockTick)) : fmtDur(elapsedMs(game, clockTick)))),
-                    React.createElement("div", { className: `team-cell ${battingSide === "home" && !game.over ? "atbat" : ""}`, style: Object.assign({ cursor: "pointer" }, (battingSide === "home" && !game.over ? { borderColor: teamColor("home") } : {})), onClick: () => { setSubSide("home"); setSubSlot(null); captureNameBase(); setSubMenu(true); }, title: "Edit lineup" },
-                        teams.home.logo
-                            ? React.createElement("div", { className: "tname logo-only" }, React.createElement("img", { src: teams.home.logo, className: "tlogo-lg", alt: teams.home.name }))
-                            : React.createElement("div", { className: "tname", style: { color: teamColor("home") } }, React.createElement(FitName, { name: teams.home.name })),
-                        React.createElement("div", { className: "tscore" }, totals("home")))),
-                React.createElement("div", { className: "diamond-card" },
-                    React.createElement("div", { className: "diamond-hint" }, "Drag runner \u00B7 tap = options"),
-                    React.createElement(Diamond, null),
-                    React.createElement("div", { className: "count-corner", role: "status", "aria-label": `${game.balls} balls, ${game.strikes} strikes, ${game.outs} outs` },
-                        React.createElement("div", { className: "crow" },
-                            React.createElement("span", null, "B"),
-                            [0, 1, 2].map((i) => (React.createElement(Lamp, { key: i, on: game.balls > i, color: "white", mini: true })))),
-                        React.createElement("div", { className: "crow" },
-                            React.createElement("span", null, "S"),
-                            [0, 1].map((i) => (React.createElement(Lamp, { key: i, on: game.strikes > i, color: "white", mini: true })))),
-                        React.createElement("div", { className: "crow" },
-                            React.createElement("span", null, "O"),
-                            [0, 1].map((i) => (React.createElement(Lamp, { key: i, on: game.outs > i, color: "red", mini: true }))))),
-                    React.createElement("button", { className: `pitchbtn corner-r ${pitchStatus(curP(game, fieldingSide).pitches)}`, onClick: () => setPitchMenuSide(fieldingSide), "aria-label": `${curP(game, fieldingSide).name}, ${curP(game, fieldingSide).pitches} pitches, tap for pitcher options` },
-                        React.createElement("div", { className: "glabel" }, curP(game, fieldingSide).name.slice(0, 10)),
-                        React.createElement("div", { className: "pcount" }, curP(game, fieldingSide).pitches),
-                        pitchStatus(curP(game, fieldingSide).pitches) === "over" && (React.createElement("div", { className: "plimit-tag" }, "AT LIMIT")),
-                        pitchStatus(curP(game, fieldingSide).pitches) === "warn" && (React.createElement("div", { className: "plimit-tag warn" },
-                            pitchLimit - curP(game, fieldingSide).pitches,
-                            " LEFT")),
-                        division && pitchStatus(curP(game, fieldingSide).pitches) === "" && !curP(game, fieldingSide).lastB && (() => {
-                            // BNS 5.2.7.17 — flag an approaching threshold (within 3 pitches)
-                            const p = curP(game, fieldingSide);
-                            const nt = p.pitches > 0 ? nextThresholdFor(division, p.pitches) : null;
-                            return nt != null && nt - p.pitches <= 3
-                                ? React.createElement("div", { className: "plimit-tag warn" }, p.pitches >= nt ? `AT ${nt}` : `${nt} NEAR`)
-                                : null;
-                        })())),
-                React.createElement("div", { className: "linescore-wrap" },
-                    React.createElement("table", { className: "linescore" },
-                        React.createElement("thead", null,
-                            React.createElement("tr", null,
-                                React.createElement("th", null),
-                                game.linescore.map((_, i) => (React.createElement("th", { key: i }, i + 1))),
-                                React.createElement("th", null, "R"),
-                                React.createElement("th", null, "H"),
-                                React.createElement("th", null, "E"))),
-                        React.createElement("tbody", null, ["away", "home"].map((side) => (React.createElement("tr", { key: side },
-                            React.createElement("td", { className: "tm" }, teams[side].name.slice(0, 12)),
-                            game.linescore.map((r, i) => (React.createElement("td", { key: i, className: i === game.inning - 1 && side === battingSide && !game.over
-                                    ? "cur"
-                                    : "" }, side === "home" && r.homeX ? "X" : r[side] === null ? "" : r[side]))),
-                            React.createElement("td", { className: "rhe" }, totals(side)),
-                            React.createElement("td", { className: "rhe" }, game.hits[side]),
-                            React.createElement("td", { className: "rhe" }, game.errors[side]))))))),
-                React.createElement("div", { className: "ticker ticker-btn", onClick: () => setPbpOpen(true), role: "button", tabIndex: 0 },
-                    game.lastPlay,
-                    React.createElement("span", { className: "ticker-hint" }, " \u00B7 tap for play-by-play")),
-                !game.over && (React.createElement(React.Fragment, null,
-                    React.createElement("button", { className: "atbat-card", onClick: openBatterMenu },
-                        React.createElement("div", { className: "who" },
-                            currentBatterName(),
-                            React.createElement("small", null, (game.lineup || teams)[battingSide]
-                                ? (game.lineup
-                                    ? game.lineup[battingSide][game.batter[battingSide]]
-                                    : teams[battingSide].lineup[game.batter[battingSide]]).pos
-                                : "")),
-                        React.createElement("div", { className: "statline" }, (() => {
-                            const s = game.stats[battingSide][game.batter[battingSide]];
-                            return `${s.h}-${s.ab} · ${s.r} R · ${s.rbi} RBI · ${s.bb} BB`;
-                        })()),
-                        React.createElement("span", { className: "atbat-edit" }, "edit \u203A")),
-                    !game.over && (() => {
-                        const bad = ["away", "home"].map((sd) => ({ sd, names: catcherViolations(sd) })).filter((x) => x.names.length);
-                        if (!bad.length)
-                            return null;
-                        return React.createElement("div", { className: "cp-banner rule" },
-                            React.createElement("span", null, "\u26A0 ",
-                                React.createElement("strong", null, bad.map((x) => `${x.names.join(", ")} (${teams[x.sd].name})`).join(" \u00b7 ")),
-                                (CATCH_AFTER_PITCH_MIN[division] > 1
-                                    ? " \u2014 41+ pitches today, can't catch (LL Reg VI)"
-                                    : " pitched today \u2014 can't catch (BNS 5.2.7.21)")));
-                    })(),
-                    game.coachPitch && !game.over && (React.createElement("div", { className: "cp-banner" },
-                        React.createElement("span", null, "Coach pitch \u00b7 ",
-                            React.createElement("strong", null, `${game.coachPitch.left} attempt${game.coachPitch.left === 1 ? "" : "s"} left`)),
-                        React.createElement("span", { className: "cp-acts" },
-                            React.createElement("button", { className: "dg ghost", onClick: coachPitchMiss, disabled: game.coachPitch.left <= 0 }, "Miss / foul"),
-                            React.createElement("button", { className: "dg outb", onClick: coachPitchOut }, "Out on attempts")))),
-                    game.openK && !game.over && (React.createElement("div", { className: "cp-banner d3k" },
-                        React.createElement("span", null, "Dropped 3rd strike \u00b7 ", React.createElement("strong", null, "batter reached?")),
-                        React.createElement("span", { className: "cp-acts" },
-                            React.createElement("button", { className: "dg ghost", onClick: () => d3kReach() }, "Safe at 1st"),
-                            React.createElement("button", { className: "dg ghost", onClick: () => openFieldOne("Reached on an error", "Tap the fielder who made the error (2 = catcher's throw, 3 = dropped at first).", (pos) => d3kReach(pos)) }, "Safe on error"),
-                            React.createElement("button", { className: "dg ghost", onClick: () => openFieldSeq("Thrown out", "Tap the throw in order \u2014 e.g. 2-3 for catcher to first.", (note) => kThrowNote(note)) }, "Thrown out")))),
-                    game.openTag &&
-                        !game.over &&
-                        game.openTag.kind === "dp" &&
-                        game.bases.third && (React.createElement("button", { className: "d3k-banner tagup", onClick: dpScore },
-                        "Run score from third? ",
-                        React.createElement("strong", null, "Tap to score \u2014 no RBI on a DP"))),
-                    game.openTag &&
-                        !game.over &&
-                        game.openTag.kind === "ground" &&
-                        game.bases.third && (React.createElement("button", { className: "d3k-banner tagup", onClick: groundScore },
-                        "Run score from third? ",
-                        React.createElement("strong", null, "Tap to score + RBI"))),
-                    game.openTag &&
-                        !game.over &&
-                        game.openTag.kind !== "ground" &&
-                        (game.bases.first || game.bases.second || game.bases.third) && (React.createElement("button", { className: "d3k-banner tagup", onClick: () => setTagMenu(true) },
-                        "Runner tag up? ",
-                        React.createElement("strong", null, "Advance on the catch \u2014 tap here"))),
-                    (() => {
-                        const p = curP(game, fieldingSide);
-                        const status = pitchStatus(p.pitches);
-                        return (React.createElement("button", { className: `pstrip ${status}`, onClick: () => setPitchMenuSide(fieldingSide), "aria-label": `Pitching: ${p.name}, ${p.pitches} pitches${pitchLimit > 0
-                                ? `, ${Math.max(0, pitchLimit - p.pitches)} remaining`
-                                : ""}. Tap for pitcher options.` },
-                            React.createElement("span", { className: "pstrip-who" },
-                                "\u26BE ",
-                                p.name,
-                                " ",
-                                React.createElement("small", null,
-                                    "(",
-                                    teams[fieldingSide].name,
-                                    ")")),
-                            React.createElement("span", { className: "pstrip-line" },
-                                ipDisplay(p.outs),
-                                " IP \u00B7 ",
-                                p.h,
-                                " H \u00B7 ",
-                                p.r,
-                                " R \u00B7 ",
-                                p.bb,
-                                " BB \u00B7 ",
-                                p.k,
-                                " K"),
-                            React.createElement("span", { className: "pstrip-np" },
-                                p.pitches,
-                                " NP",
-                                pitchLimit > 0 &&
-                                    (status === "over"
-                                        ? " · AT LIMIT"
-                                        : ` · ${pitchLimit - p.pitches} left`))));
-                    })(),
-                    React.createElement("div", { className: "btnrow r6" },
-                        React.createElement("button", { className: "dg count", onClick: tapBall }, "Ball"),
-                        React.createElement("button", { className: "dg count", onClick: () => { if (game.strikes === 2) setKMenu(true); else tapStrike(); } }, "Strike"),
-                        React.createElement("button", { className: "dg count", onClick: tapFoul }, "Foul"),
-                        React.createElement("button", { className: "dg count", onClick: tapFoulTip }, "Tip"),
-                        React.createElement("button", { className: "dg count", onClick: tapHBP }, "HBP"),
-                        React.createElement("button", { className: "dg count", onClick: tapIBB }, "IBB")),
-                    React.createElement("div", { className: "btnrow r4" },
-                        React.createElement("button", { className: "dg hit", onClick: () => openFieldHit("Single", "Tap where the ball was hit.", (loc) => playHit(1, "single", loc)) }, "1B"),
-                        React.createElement("button", { className: "dg hit", onClick: () => openFieldHit("Double", "Tap where the ball was hit.", (loc) => playHit(2, "double", loc)) }, "2B"),
-                        React.createElement("button", { className: "dg hit", onClick: () => openFieldHit("Triple", "Tap where the ball was hit.", (loc) => playHit(3, "triple", loc)) }, "3B"),
-                        React.createElement("button", { className: "dg hit", onClick: () => setHrMenu(true) }, "HR")),
-                    React.createElement("div", { className: "btnrow r5" },
-                        React.createElement("button", { className: "dg outb", onClick: () => openFieldPick("groundout", false) }, "Gnd"),
-                        React.createElement("button", { className: "dg outb", onClick: () => openFieldPick("flyout", false) }, "Fly"),
-                        React.createElement("button", { className: "dg outb", onClick: () => setPopMenu(true) }, "Pop"),
-                        React.createElement("button", { className: "dg outb", onClick: () => openFieldPick("lineout", false) }, "Line"),
-                        React.createElement("button", { className: "dg outb", onClick: () => playOut("strikeout", true) }, "K")),
-                    React.createElement("div", { className: "btnrow r5" },
-                        React.createElement("button", { className: "dg outb", onClick: () => setDpMenu(true), disabled: game.outs >= 2 ||
-                                (!game.bases.first && !game.bases.second && !game.bases.third) }, "DP"),
-                        React.createElement("button", { className: "dg outb", onClick: () => setFcMenu(true), disabled: !game.bases.first && !game.bases.second && !game.bases.third }, "FC"),
-                        React.createElement("button", { className: "dg outb", onClick: () => setSacMenu(true), disabled: !game.bases.first && !game.bases.second && !game.bases.third }, "Sac"),
-                        React.createElement("button", { className: "dg", onClick: () => askError("Error", (ek) => openFieldOne(ek === "t" ? "Throwing error" : ek === "f" ? "Fielding error" : "Error", "Tap the fielder charged with it.", (pos) => playError(pos, ek))) }, "Error"),
-                        React.createElement("button", { className: "dg ghost", onClick: () => setMoreMenu(true), disabled: game.over }, "More")),
-                    React.createElement("div", { className: "btnrow r5" },
-                        React.createElement("button", { className: "dg ghost", onClick: () => adjustRun(1) }, "+ Run"),
-                        React.createElement("button", { className: "dg ghost", onClick: () => adjustRun(-1) }, "\u2212 Run"),
-                        React.createElement("button", { className: "dg ghost", onClick: () => {
-                                setSubSide(battingSide);
-                                setSubSlot(null);
-                                captureNameBase(); setSubMenu(true);
-                            } }, "Lineup"),
-                        React.createElement("button", { className: "dg ghost", onClick: undo, disabled: !history.length }, "Undo"),
-                        React.createElement("button", { className: "dg ghost", onClick: manualEndHalf }, "End half")))),
-                React.createElement("div", { className: "btnrow r3", style: { marginTop: 4 } },
-                    game.over && React.createElement("button", { className: "dg ghost", onClick: undo, disabled: !history.length, title: "Reopen the game" }, "\u21B6 Undo final"),
-                    React.createElement("button", { className: "dg ghost", onClick: () => setShareOpen(true) }, "Share recap"),
-                    !game.over ? (React.createElement("button", { className: "dg ghost", onClick: endGame }, "Call it final")) : (React.createElement("button", { className: "dg ghost", onClick: () => setDecisionsOpen(true) }, "Decisions")),
-                    React.createElement("button", { className: "dg ghost", onClick: () => setConfirmNew(true) }, "New game")),
-                !game.over && (React.createElement("div", { className: "lineup-wrap" },
-                    React.createElement("div", { className: "lineup-head" },
-                        React.createElement("span", null,
-                            teams[battingSide].name,
-                            " \u2014 batting order"),
-                        React.createElement("span", { className: "lh-stats" },
-                            React.createElement("i", null, "H-AB"),
-                            React.createElement("i", null, "R"),
-                            React.createElement("i", null, "RBI"),
-                            React.createElement("i", null, "BB"),
-                            React.createElement("i", null, "K"))),
-                    React.createElement("table", { className: "lineup" },
-                        React.createElement("tbody", null,
-                            (game.lineup ? game.lineup[battingSide] : teams[battingSide].lineup).map((p, i) => {
-                                const s = game.stats[battingSide][i];
-                                return (React.createElement("tr", { key: i, className: i === game.batter[battingSide] ? "cur" : "", onClick: () => setBatterIndex(i) },
-                                    React.createElement("td", { className: "num" }, i + 1),
-                                    React.createElement("td", null,
-                                        p.name,
-                                        p.pos ? ` · ${p.pos}` : ""),
-                                    React.createElement("td", { className: "stat" },
-                                        React.createElement("i", { className: "hab" }, `${s.h}-${s.ab}`),
-                                        React.createElement("i", null, s.r),
-                                        React.createElement("i", null, s.rbi),
-                                        React.createElement("i", null, s.bb),
-                                        React.createElement("i", null, s.k))));
-                            }),
-                            game.subs &&
-                                game.subs[battingSide].map((p, i) => (React.createElement("tr", { key: `sub${i}`, className: "retired" },
-                                    React.createElement("td", { className: "num" }, p.slot + 1),
-                                    React.createElement("td", null,
-                                        p.name,
-                                        p.pos ? ` · ${p.pos}` : "",
-                                        " ",
-                                        React.createElement("em", null, "(out)")),
-                                    React.createElement("td", { className: "stat" },
-                                        React.createElement("i", { className: "hab" }, `${p.h}-${p.ab}`),
-                                        React.createElement("i", null, p.r),
-                                        React.createElement("i", null, p.rbi),
-                                        React.createElement("i", null, p.bb),
-                                        React.createElement("i", null, p.k))))))))),
-                React.createElement("div", { className: "lineup-wrap" },
-                    React.createElement("button", { className: "lineup-head loghead", onClick: () => setShowLog((v) => !v), "aria-expanded": showLog },
-                        React.createElement("span", null,
-                            "Play-by-play \u00B7 ",
-                            game.log.length,
-                            " events"),
-                        React.createElement("span", null, showLog ? "▲ hide" : "▼ show")),
-                    showLog && (React.createElement("div", { className: "gamelog" }, [...game.log].reverse().map((e, idx) => e.type === "pa" ? (React.createElement("div", { className: "log-row pa", key: game.log.length - idx },
-                        React.createElement("span", { className: "log-inn" },
-                            e.h === "top" ? "T" : "B",
-                            e.i),
-                        React.createElement("span", { className: "log-txt" },
-                            React.createElement("strong", null, logBatterLabel(e)),
-                            " ",
-                            // pitches and mid-at-bat events, in the order they happened:
-                            // ball - runners advance on a wild pitch - ball - strike
-                            (() => {
-                                const seq = e.seq || [];
-                                const mids = (e.mid || []).map((m, mi) => (typeof m === "string"
-                                    ? { t: m, at: seq.length, mi }
-                                    : { t: m.t, at: m.at == null ? seq.length : m.at, mi }));
-                                const out = [];
-                                seq.forEach((lab, i) => {
-                                    mids.filter((m) => m.at === i).forEach((m) => out.push(React.createElement("span", { className: "log-mid", key: `m${m.mi}` }, m.t)));
-                                    out.push(React.createElement("span", { className: "log-seq", key: `s${i}` }, lab, "-"));
-                                });
-                                mids.filter((m) => m.at >= seq.length).forEach((m) => out.push(React.createElement("span", { className: "log-mid", key: `m${m.mi}` }, m.t)));
-                                return out;
-                            })(),
-                            React.createElement("span", { className: e.result ? "log-res" : "log-open" }, e.result || "batting…")))) : (React.createElement("div", { className: `log-row ${e.k}`, key: game.log.length - idx },
-                        React.createElement("span", { className: "log-inn" },
-                            e.h === "top" ? "T" : "B",
-                            e.i),
-                        React.createElement("span", { className: "log-txt" }, e.t))))))))),
+            licensed && phase === "game" && game && gdScorer(),
             pbpOpen && game && (React.createElement("div", { className: "modal-back", onClick: () => { setPbpOpen(false); setPbpEdit(null); } },
                 React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
                     React.createElement("h3", null, "Play-by-play"),
@@ -10762,7 +10770,7 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost", style: { width: "100%" }, onClick: () => { setSettingsOpen(false); setSetPane(null); } }, "Done"),
                         React.createElement("p", { className: "set-ver" },
                             "DugoutIQ \u2014 Manage the Game \u00B7 App v",
-                            APP_VERSION))))); })(),
+                            APP_VERSION + " · Game Day 3"))))); })(),
             liveOpen && (React.createElement("div", { className: "modal-back", onClick: () => setLiveOpen(false) },
                 React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
                     React.createElement("h3", null, "Live spectator link"),
@@ -10778,7 +10786,7 @@ function DugoutScorecard() {
                         liveOn ? "Broadcasting live" : "Paused",
                         " \u00B7 this link stays the same even if you close or reload the app."),
                     React.createElement("p", null, "Share it. Anyone who opens it watches the game update live \u2014 view only, no controls. It refreshes itself every few seconds."),
-                    React.createElement("input", { readOnly: true, value: liveLink(), onFocus: (e) => e.target.select(), style: {
+                    liveCode && game && phase==="game" && React.createElement("button",{type:"button",className:"u-fanlink",onClick:showFans},"Open fan view"), React.createElement("input", { readOnly: true, value: liveLink(), onFocus: (e) => e.target.select(), style: {
                             width: "100%",
                             padding: "10px",
                             borderRadius: "8px",
@@ -10927,7 +10935,7 @@ function DugoutScorecard() {
                                     away: { name: "VISITORS", lineup: freshLineup("Batter") },
                                     home: { name: "HOME", lineup: freshLineup("Batter") },
                                 });
-                                setPhase("setup");
+                                setPhase("setup"); setHomeMode(false);
                                 setGame(null);
                                 setHistory([]);
                                 setLiveVideo("");
@@ -11457,15 +11465,7 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg outb", onClick: () => setRhbMenu(true), disabled: !game.bases.first && !game.bases.second && !game.bases.third }, "Runner hit by batted ball"),
                         React.createElement("button", { className: "dg ghost", onClick: () => setMoreMenu(false) }, "Cancel")),
                     React.createElement("p", { style: { textTransform: "none", letterSpacing: 0, marginTop: 10 } }, "WP/PB moves every runner up a base \u2014 tap the ball or strike first, then the play. For one runner only, tap his base instead. Batter's interference returns the runners; if the umpire called the runner out, use the base menu. Obstruction lives on the runner's base menu \u2014 it isn't an error, so nothing is charged to the defense.")))),
-            kMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setKMenu(false) },
-                React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
-                    React.createElement("h3", null, "Strike three"),
-                    React.createElement("p", null, "Called or swinging? A called third strike is scored with a backwards K."),
-                    React.createElement("div", { className: "btnrow" },
-                        React.createElement("button", { className: "dg outb", onClick: () => { setKMenu(false); tapStrike("looking"); } }, "Called (looking) \u2014 \uA4D8"),
-                        React.createElement("button", { className: "dg outb", onClick: () => { setKMenu(false); tapStrike("swinging"); } }, "Swinging \u2014 K"),
-                        React.createElement("button", { className: "dg", onClick: () => { setKMenu(false); tapStrike(); } }, "Just a strikeout (K)"),
-                        React.createElement("button", { className: "dg ghost", onClick: () => setKMenu(false) }, "Cancel"))))),
+
             rhbMenu && game && (React.createElement("div", { className: "modal-back", onClick: () => setRhbMenu(false) },
                 React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
                     React.createElement("h3", null, "Runner hit by batted ball"),

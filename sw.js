@@ -1,11 +1,24 @@
 /* DugoutIQ service worker — offline-capable app shell.
    Strategy: NETWORK-FIRST for code & pages (always fresh when online,
    cache fallback offline). CACHE-FIRST for static assets (icons, fonts, CDN). */
-const CACHE = "dugoutiq-v282";
+const CACHE = "dugoutiq-v282-GD3";
 const ASSETS = [
   "./",
   "./index.html",
+  "./spectate.html",
   "./app.js",
+  "./game-day/BarlowCondensed_700Bold.ttf",
+  "./game-day/BarlowCondensed_700Bold_Italic.ttf",
+  "./game-day/Inter_400Regular.ttf",
+  "./game-day/Inter_700Bold.ttf",
+  "./game-day/app.css",
+  "./game-day/barlow-condensed-OFL.txt",
+  "./game-day/fans.css",
+  "./game-day/inter-OFL.txt",
+  "./game-day/park.svg",
+  "./game-day/plate.svg",
+  "./game-day/team0.svg",
+  "./game-day/team1.svg",
   "./manifest.json",
   "./icon-192.png",
   "./logo.png",
@@ -15,7 +28,7 @@ const ASSETS = [
 ];
 
 // paths that must always be fresh when the network is available
-const FRESH = /(\/$|\.html$|app\.js$)/;
+const FRESH = /(\/$|\.html$|app\.js$|\/game-day\/.*\.css$)/;
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

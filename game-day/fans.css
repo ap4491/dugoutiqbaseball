@@ -1,0 +1,72 @@
+@font-face{font-family:Inter;src:url(Inter_400Regular.ttf)}@font-face{font-family:Inter;src:url(Inter_700Bold.ttf);font-weight:700}
+@font-face{font-family:Cond;src:url(BarlowCondensed_700Bold.ttf);font-weight:700}@font-face{font-family:Cond;src:url(BarlowCondensed_700Bold_Italic.ttf);font-weight:700;font-style:italic}
+body[class^=gd-]{--white:#041330;--navy:#f2f4f6;--navy2:#fff;--royal:#fff0df;--navy-deep:#fff;--card:#fff;--line:#dfe5ef;--powder:#52637e;--muted:#617089;--gold:#a13c00;--amber:#a13c00;--live:#058453;background:#f2f4f6;font-family:Inter,Arial,sans-serif;color:var(--white);min-height:100vh;font-variant-numeric:tabular-nums}
+body[class^=gd-] button{font-family:Inter,Arial,sans-serif;cursor:pointer}
+body[class^=gd-] :is(.g,.card,.tcard,.trec,table.stand){background:#fff;color:var(--white);border:1px solid var(--line);box-shadow:0 3px 10px #13284b07;border-radius:16px}
+.gd-hub .top,.gd-spectate .sticky{background:linear-gradient(110deg,#102c52,#041330 70%,#061c3e);--powder:#bfd3ed;--white:#fff;--amber:#fea400;--live:#59d99f;color:white;border-bottom:none;box-shadow:0 2px 10px #0d1b3426}
+.gd-hub .top>*{max-width:840px;margin-left:auto;margin-right:auto}.gd-hub #content{max-width:865px;margin:20px auto}
+.gd-hub .tabs button,.gd-hub .tabs button.on{font-size:14px;text-transform:none;letter-spacing:0}.gd-hub .tabs button.on{border-bottom-color:#fd7500}
+.gd-hub .g,.gd-hub .tcard,.gd-hub .trec{padding:15px 17px}.gd-hub table.stand :is(td,th){color:var(--white);border-bottom:1px solid var(--line)}
+.gd-hub .sec,.gd-hub .state .meta{letter-spacing:.04em;color:#546680}.gd-hub .sc{font:bold 27px Cond}
+.gd-hub .state .s.live,.gd-hub .state .s.next{color:#08754f}
+.gd-hub .seeall{background:#fd7500;color:#041330;border-radius:10px}
+.gd-spectate .brand,.gd-games .brand{font:bold italic 25px Cond;letter-spacing:-.4px}
+.gd-spectate .brand img,.gd-games .brand img{width:86px;height:auto;margin:-8px 0;object-fit:contain}
+.gd-spectate .sb-run{font:bold 48px/1 Cond}.gd-spectate .sb-nm{font:bold 17px Inter}
+.gd-spectate .sb-inn{font:bold 28px Cond}.gd-spectate .sb-team .sb-run{color:white;text-shadow:none}
+.gd-spectate .stabs{background:white;border:1px solid var(--line);border-radius:14px;padding:0 16px;margin:16px 0}.gd-spectate .stabs button{font-size:14px;letter-spacing:0;text-transform:none;padding:15px 0;color:var(--muted)}
+.gd-spectate .stabs button.on{color:#a13c00;border-color:#fd7500}
+.gd-spectate .card{overflow:auto}.gd-spectate .field{--white:white;--amber:#ffcd45;--powder:#d8e6f9}
+.gd-spectate .field .fld-l,.gd-spectate .field .fld-r{background:#041330dd;border-radius:10px;padding:7px}
+.gd-spectate .lastplay{background:#fff0df;color:#041330;box-shadow:none;font:700 15px/1.4 Inter}.gd-spectate .strip{font-size:14px}
+.gd-spectate h3,.gd-spectate .bxh{font:700 17px Inter;color:var(--white);letter-spacing:-.5px;text-transform:none}
+.gd-spectate :is(.ls td,.ls th,.pl,.pl b,.feed,.pl span,.bx th,.bx td){font-family:Inter,sans-serif;color:var(--white);letter-spacing:0}
+.gd-spectate .ls td,.gd-spectate .bx td{border-top:1px solid var(--line)}
+.gd-spectate .ls .tot,.gd-spectate .pl strong{color:var(--amber)}
+.gd-spectate .feed:before{background:var(--line)}
+.gd-games .backlink{color:#a13c00}.gd-games .card{padding:18px}.gd-games .runs{font:bold 36px Cond}
+.gd-games .team{font-size:18px}.gd-games .ls td{border-top:1px solid var(--line);padding:9px 4px}
+@media(max-width:460px){.gd-spectate .sb-run{font-size:37px}.gd-spectate .sb-nm{font-size:14px}.gd-spectate .sb-inn{font-size:22px}.gd-spectate .ls td,.gd-spectate .ls th{padding:7px 3px;font-size:12px}.gd-hub .tgrid{grid-template-columns:1fr}.gd-hub .top{padding:12px 14px}.gd-hub .tabs{gap:15px}}
+.gd-hub .top .tabs button:not(.on){color:#c5d4ed;opacity:1}
+.gd-spectate .sb-nm{text-transform:none;letter-spacing:0}.gd-spectate .sb-nm::after{margin-top:3px}
+.gd-spectate .bx tr:nth-child(odd){background:white}
+@media(max-width:500px){.gd-spectate .scorebar{gap:9px;padding:9px 12px 12px}.gd-spectate .sb-team{gap:6px}.gd-spectate .sb-nm{font-size:14px;letter-spacing:-.4px}.gd-spectate .tlogo{width:32px;height:32px;padding:1px;box-shadow:none;background:none}.gd-spectate .sb-run{font-size:35px}}
+
+.gd-hub .top .tabs button.on,.gd-spectate .sticky .brand{color:#fea400}
+.gd-games .brand{color:#041330}
+.gd-spectate .sticky .brand img{width:82px}
+.gd-spectate .lastplay{border-left:4px solid #fd7500}
+
+.gd-spectate .sticky{background:#041330}
+.gd-spectate .topbar,.gd-spectate .fan-score,.gd-spectate .wrap{width:92%;max-width:1216px;margin-inline:auto;padding:0}
+.gd-spectate .topbar{height:64px}
+.gd-spectate.coach-preview .sticky,.gd-spectate [hidden]{display:none}
+.gd-spectate .fan-score{position:sticky;top:64px;z-index:11;padding-top:16px;background:#f2f4f6}
+.gd-spectate.coach-preview .fan-score{top:0}
+.gd-spectate .u-board{line-height:1.4}
+.gd-spectate .u-park>svg{touch-action:pan-y pinch-zoom}
+.gd-spectate .u-park{--amber:#ffc247}
+.gd-spectate .u-park .pmitt.strike{stroke:#ff4059}
+.gd-spectate .u-park .pmitt.ball{stroke:#51abff}
+.gd-spectate .card.same-field{padding:0;overflow:hidden}
+.gd-spectate .same-field .strip{margin:0;padding:16px;gap:6px 14px;font:14px/1.45 Inter;border:none;letter-spacing:0}
+.gd-spectate .same-field .lastplay{margin:14px 14px 0}
+.gd-spectate .lastplay.is-ball{background:#e6f1ff;color:#084eab;border-color:#207ce6}
+.gd-spectate .lastplay.is-strike{background:#ffe8eb;color:#b01329;border-color:#e23349}
+.gd-spectate .pl .q{font:14px/1.55 Inter;letter-spacing:0;text-transform:none}
+.gd-spectate .pl .q .is-ball{color:#064caf}
+.gd-spectate .pl .q .is-strike{color:#b01329}
+.gd-spectate .stabs{position:static;margin:14px 0}
+.gd-spectate .livegrid>.card{min-width:0}
+.gd-spectate #content.livegrid>.card:first-child{margin-top:0}
+@media(min-width:900px){.gd-spectate #content.livegrid{grid-template-columns:minmax(0,1.6fr) minmax(350px,1fr)}.gd-spectate #content.livegrid>.card{margin-top:0}}
+@media(max-width:1080px){.gd-spectate .topbar,.gd-spectate .fan-score,.gd-spectate .wrap{width:95%}}
+@media(max-width:760px){
+.gd-spectate .topbar,.gd-spectate .fan-score,.gd-spectate .wrap{width:calc(100% - 24px);max-width:560px}
+.gd-spectate .fan-score{top:54px;padding-top:12px}
+.gd-spectate .topbar{height:54px}
+.gd-spectate .stabs{margin:12px 0;justify-content:space-around}
+.gd-spectate .stabs button{padding:12px 0}
+.gd-spectate .same-field .strip{padding:12px 14px}
+}
+@media(max-height:520px){.gd-spectate .fan-score,.gd-spectate .sticky{position:static}}

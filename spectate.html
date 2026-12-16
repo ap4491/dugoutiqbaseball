@@ -4,9 +4,6 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>DugoutIQ — Live Game</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&display=swap" rel="stylesheet" />
 <style>
   :root{ --navy:#14204A; --navy2:#1D2D5C; --deep:#0A1128; --royal:#134A8E; --line:#2B5AA0;
          --powder:#A9C5E8; --muted:#5F79AF; --red:#E8291C; --amber:#F5C518; --white:#F5F7FA; }
@@ -25,9 +22,9 @@
            -webkit-backdrop-filter:blur(16px) saturate(1.3);
            box-shadow:0 14px 34px rgba(0,0,0,.45); }
   .topbar{ max-width:520px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; padding:10px 16px 0; }
-  .brand{ display:flex; align-items:center; gap:7px; font-family:"Saira Condensed",sans-serif; font-weight:800; font-size:14px; letter-spacing:.14em; color:var(--powder); }
+  .brand{ display:flex; align-items:center; gap:7px; font-family:Inter,sans-serif; font-weight:800; font-size:14px; letter-spacing:.14em; color:var(--powder); }
   .brand img{ height:22px; }
-  .live{ font-family:"Saira Condensed",sans-serif; font-size:10.5px; font-weight:600; display:flex; align-items:center; gap:6px; color:var(--powder); letter-spacing:.06em; }
+  .live{ font-family:Inter,sans-serif; font-size:10.5px; font-weight:600; display:flex; align-items:center; gap:6px; color:var(--powder); letter-spacing:.06em; }
   .dot{ width:7px; height:7px; border-radius:50%; background:#3ad07a; box-shadow:0 0 0 0 rgba(58,208,122,.6); animation:p 1.6s infinite; }
   .dot.stale{ background:#8b95ad; animation:none; box-shadow:none; }
   @keyframes p{0%{box-shadow:0 0 0 0 rgba(58,208,122,.55)}70%{box-shadow:0 0 0 7px rgba(58,208,122,0)}100%{box-shadow:0 0 0 0 rgba(58,208,122,0)}}
@@ -38,18 +35,18 @@
   .sb-team.home{ flex-direction:row-reverse; text-align:right; }
   .tlogo{ height:44px; width:44px; object-fit:contain; border-radius:12px; background:rgba(255,255,255,.08);
           padding:3px; flex:0 0 auto; box-shadow:inset 0 0 0 1px rgba(255,255,255,.12), 0 6px 16px rgba(0,0,0,.35); }
-  .sb-nm{ font-family:"Saira Condensed",sans-serif; font-weight:700; font-size:15px; letter-spacing:.08em;
+  .sb-nm{ font-family:Inter,sans-serif; font-weight:700; font-size:15px; letter-spacing:.08em;
           text-transform:uppercase; color:var(--powder); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .sb-run{ font-family:"Saira Condensed",sans-serif; font-weight:700; font-size:clamp(30px,9vw,40px); line-height:1;
+  .sb-run{ font-family:Inter,sans-serif; font-weight:700; font-size:clamp(30px,9vw,40px); line-height:1;
            text-shadow:0 4px 18px rgba(0,0,0,.45); flex:0 0 auto; }
   .bat .sb-nm{ color:var(--white); }
   .bat .sb-run{ color:var(--amber); text-shadow:0 0 26px rgba(245,197,24,.35), 0 4px 18px rgba(0,0,0,.45); }
   .sb-nm::after{ content:""; display:block; height:3px; border-radius:2px; background:transparent; margin-top:3px; }
   .bat .sb-nm::after{ background:var(--amber); box-shadow:0 0 10px rgba(245,197,24,.7); }
   .home.bat .sb-nm::after{ margin-left:auto; }
-  .sb-mid{ text-align:center; font-family:"Saira Condensed",sans-serif; color:var(--powder); padding:0 6px; min-width:44px; }
+  .sb-mid{ text-align:center; font-family:Inter,sans-serif; color:var(--powder); padding:0 6px; min-width:44px; }
   .sb-half{ font-size:15px; color:var(--amber); line-height:1; }
-  .sb-inn{ font-family:"Saira Condensed",sans-serif; font-size:24px; font-weight:700; color:var(--white); line-height:1.15; }
+  .sb-inn{ font-family:Inter,sans-serif; font-size:24px; font-weight:700; color:var(--white); line-height:1.15; }
   .sb-final{ font-size:12px; letter-spacing:.22em; color:var(--amber); font-weight:600; }
 
   /* ---- elevated surfaces, no outlines ---- */
@@ -60,7 +57,7 @@
   .vidwrap{ position:relative; width:100%; aspect-ratio:16/9; background:#000; }
   .vidwrap iframe{ position:absolute; inset:0; width:100%; height:100%; border:0; display:block; }
   .watchlink{ display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none;
-    font-family:"Saira Condensed",sans-serif; font-weight:700; font-size:17px; letter-spacing:.06em;
+    font-family:Inter,sans-serif; font-weight:700; font-size:17px; letter-spacing:.06em;
     color:#0A1128; background:linear-gradient(180deg,#FFD84D,var(--amber)); padding:16px;
     box-shadow:0 10px 30px rgba(245,197,24,.25); }
   .watchlink:active{ filter:brightness(.94); }
@@ -73,7 +70,7 @@
   .fld-l{ position:absolute; left:16px; top:13px; z-index:2;
           display:flex; flex-direction:column; gap:7px; }
   .crow{ display:flex; align-items:center; gap:7px; }
-  .crow span{ font-family:"Saira Condensed",sans-serif; font-size:12px; font-weight:700;
+  .crow span{ font-family:Inter,sans-serif; font-size:12px; font-weight:700;
     letter-spacing:.1em; color:var(--powder); width:11px; }
   .crow i{ width:11px; height:11px; border-radius:50%; background:rgba(255,255,255,.14);
     box-shadow:inset 0 0 0 1px rgba(255,255,255,.18); }
@@ -82,15 +79,15 @@
   .crow.o i.on{ background:var(--red); box-shadow:0 0 12px rgba(232,41,28,.7); }
   .dia{ display:block; width:100%; aspect-ratio:320/212; height:auto;
     border-radius:19px 19px 0 0; overflow:hidden; }
-  .dia .rn{ font-family:"Saira Condensed",sans-serif; font-weight:700; font-size:13px; letter-spacing:.03em;
+  .dia .rn{ font-family:Inter,sans-serif; font-weight:700; font-size:13px; letter-spacing:.03em;
             fill:var(--white); stroke:rgba(10,17,40,.85); stroke-width:3px; paint-order:stroke; }
   .dia .bs{ fill:rgba(255,255,255,.08); stroke:rgba(169,197,232,.5); stroke-width:1.4; }
   .dia .bs.on{ fill:var(--amber); stroke:var(--amber); filter:drop-shadow(0 0 8px rgba(245,197,24,.9)); }
   .dia .hp{ fill:var(--white); }
   .dia .ln{ fill:none; stroke:rgba(43,90,160,.65); stroke-width:1.6; }
   .fld-r{ position:absolute; right:17px; top:13px; z-index:2; text-align:right;
-    font-family:"Saira Condensed",sans-serif; font-size:10.5px; letter-spacing:.16em; color:var(--powder); }
-  .fld-r b{ display:block; font-family:"Saira Condensed",sans-serif; font-size:30px; line-height:1;
+    font-family:Inter,sans-serif; font-size:10.5px; letter-spacing:.16em; color:var(--powder); }
+  .fld-r b{ display:block; font-family:Inter,sans-serif; font-size:30px; line-height:1;
     letter-spacing:.02em; color:var(--white); font-weight:700; margin-top:2px;
     text-shadow:0 2px 10px rgba(0,0,0,.6); }
 
@@ -98,17 +95,17 @@
           display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:13px; color:var(--powder); }
   .strip b{ color:var(--white); font-weight:600; }
   .lastplay{ margin-top:13px; background:rgba(10,17,40,.65); border-radius:12px;
-             padding:11px 14px; font-family:"Saira Condensed",sans-serif; font-size:13px; color:var(--white); text-align:center;
+             padding:11px 14px; font-family:Inter,sans-serif; font-size:13px; color:var(--white); text-align:center;
              box-shadow:inset 0 1px 4px rgba(0,0,0,.35); }
 
   /* ---- linescore ---- */
-  h3{ margin:0 0 12px; font-family:"Saira Condensed",sans-serif; font-weight:700; font-size:12.5px;
+  h3{ margin:0 0 12px; font-family:Inter,sans-serif; font-weight:700; font-size:12.5px;
       letter-spacing:.22em; text-transform:uppercase; color:var(--muted); }
-  table.ls{ width:100%; border-collapse:collapse; font-family:"Saira Condensed",sans-serif; font-size:13.5px; }
+  table.ls{ width:100%; border-collapse:collapse; font-family:Inter,sans-serif; font-size:13.5px; }
   .ls th{ color:var(--muted); font-weight:500; padding:3px 5px 7px; text-align:center; font-size:11.5px; }
-  .ls td{ padding:7px 5px; text-align:center; color:var(--powder); font-family:"Saira Condensed",sans-serif; font-weight:600; font-size:15px; }
+  .ls td{ padding:7px 5px; text-align:center; color:var(--powder); font-family:Inter,sans-serif; font-weight:600; font-size:15px; }
   .ls tr + tr td{ border-top:1px solid rgba(255,255,255,.06); }
-  .ls td.tm{ font-family:"Saira Condensed",sans-serif; font-weight:700; letter-spacing:.07em; text-transform:uppercase;
+  .ls td.tm{ font-family:Inter,sans-serif; font-weight:700; letter-spacing:.07em; text-transform:uppercase;
              text-align:left; font-size:14px; color:var(--white); }
   .ls .tot{ color:var(--amber); font-weight:700; font-size:17px; }
 
@@ -121,7 +118,7 @@
   .feed{ position:relative; padding-left:22px; }
   .feed::before{ content:""; position:absolute; left:5px; top:6px; bottom:6px; width:2px;
                  background:linear-gradient(180deg, rgba(43,90,160,.55), rgba(43,90,160,.12)); border-radius:1px; }
-  .inn-chip{ position:relative; font-family:"Saira Condensed",sans-serif; font-weight:700; font-size:12px;
+  .inn-chip{ position:relative; font-family:Inter,sans-serif; font-weight:700; font-size:12px;
              letter-spacing:.2em; text-transform:uppercase; color:var(--muted); margin:16px 0 10px; }
   .inn-chip::before{ content:""; position:absolute; left:-21px; top:4px; width:8px; height:8px; border-radius:50%;
                      background:var(--royal); box-shadow:0 0 0 3px rgba(19,74,142,.3); }
@@ -129,10 +126,10 @@
   .pl::before{ content:""; position:absolute; left:-22px; top:5px; width:10px; height:10px; border-radius:50%;
                background:var(--line); box-shadow:0 0 0 3px rgba(43,90,160,.22); }
   .pl.scored::before{ background:var(--amber); box-shadow:0 0 0 3px rgba(245,197,24,.25), 0 0 12px rgba(245,197,24,.8); }
-  .pl .b{ font-family:"Saira Condensed",sans-serif; font-weight:700; font-size:16.5px; letter-spacing:.03em; }
+  .pl .b{ font-family:Inter,sans-serif; font-weight:700; font-size:16.5px; letter-spacing:.03em; }
   .pl .r{ font-size:14px; color:var(--powder); margin-top:2px; line-height:1.45; }
   .pl.scored .r{ color:var(--amber); }
-  .pl .q{ font-family:"Saira Condensed",sans-serif; font-size:11px; color:var(--muted); margin-top:5px; letter-spacing:.09em; }
+  .pl .q{ font-family:Inter,sans-serif; font-size:11px; color:var(--muted); margin-top:5px; letter-spacing:.09em; }
   .pl .q .mid{ font-style:italic; color:var(--gold,#F5C518); opacity:.95; }
   .pl.ev .r{ margin:0; color:var(--muted); font-size:13px; }
   .pl.ev.half .r{ color:var(--gold,#F5C518); font-weight:700; }
@@ -199,12 +196,12 @@
   @keyframes pmove{
     0%{ transform:translateY(0) scale(.55); opacity:0; }
     6%{ opacity:1; }
-    34%{ transform:translateY(41px) scale(1.15); opacity:1; }   /* ~0.39s in flight */
-    78%{ transform:translateY(41px) scale(1.05); opacity:1; }   /* held at the plate */
-    100%{ transform:translateY(41px) scale(1); opacity:0; }     /* then gone */
+    34%{ transform:translateY(54px) scale(1.15); opacity:1; }   /* ~0.39s in flight */
+    78%{ transform:translateY(54px) scale(1.05); opacity:1; }   /* held at the plate */
+    100%{ transform:translateY(54px) scale(1); opacity:0; }     /* then gone */
   }
   .pline{ stroke:#fff; stroke-width:2; stroke-linecap:round;
-    stroke-dasharray:41; stroke-dashoffset:41; opacity:0;
+    stroke-dasharray:54; stroke-dashoffset:54; opacity:0;
     animation:pdraw .40s linear forwards; }
   @keyframes pdraw{ 0%{ opacity:0; } 18%{ opacity:.5; } 100%{ stroke-dashoffset:0; opacity:0; } }
   .pmitt{ fill:none; stroke:#fff; stroke-width:2; opacity:0;
@@ -230,24 +227,18 @@
   @keyframes fly{ to{ stroke-dashoffset:0; } }
   @keyframes land{ to{ opacity:1; } }
 </style>
+<link rel="stylesheet" href="game-day/app.css">
+<link rel="stylesheet" href="game-day/fans.css">
 </head>
-<body>
+<body class="gd-spectate">
 
 <div class="sticky">
   <div class="topbar">
-    <div class="brand"><img src="logo.png" alt="" onerror="this.style.display='none'"/>DugoutIQ LIVE</div>
+    <div class="brand"><img src="logo.png" alt="DugoutIQ" onerror="this.style.display='none'"/>LIVE</div>
     <div class="live"><span class="dot" id="dot"></span><span id="status">Connecting…</span></div>
   </div>
-  <div class="scorebar" id="scorebar" hidden>
-    <div class="sb-team" id="sb-away">
-      <img class="tlogo" id="al" hidden /><div><div class="sb-nm" id="an"></div></div><div class="sb-run" id="ar">0</div>
-    </div>
-    <div class="sb-mid" id="sb-mid"></div>
-    <div class="sb-team home" id="sb-home">
-      <img class="tlogo" id="hl" hidden /><div><div class="sb-nm" id="hn"></div></div><div class="sb-run" id="hr">0</div>
-    </div>
-  </div>
 </div>
+<div class="u-game fan-score"><section id="scorebar" class="u-board" aria-label="Scoreboard" hidden></section></div>
 
 <div class="wrap">
   <div class="stabs" id="stabs">
@@ -291,22 +282,36 @@
     return `<a class="card watchlink" href="${v.src}" target="_blank" rel="noopener">▶&nbsp; Watch live on ${names[v.type]||"the stream"} ↗</a>`;
   }
 
-  function scorebar(s){
-    $("scorebar").hidden = false;
-    const battingAway = s.half === "top" && !s.over;
-    const battingHome = s.half !== "top" && !s.over;
-    $("sb-away").classList.toggle("bat", battingAway);
-    $("sb-home").classList.toggle("bat", battingHome);
-    $("an").textContent = s.away.abbr || s.away.name; $("hn").textContent = s.home.abbr || s.home.name;
-    $("ar").textContent = s.away.runs; $("hr").textContent = s.home.runs;
-    const setLogo = (id, src) => { const el=$(id); if(src){ el.src=src; el.hidden=false; } else el.hidden=true; };
-    setLogo("al", s.away.logo); setLogo("hl", s.home.logo);
-    $("sb-mid").innerHTML = s.over
-      ? `<div class="sb-final">FINAL</div>`
-      : `<div class="sb-half">${s.half==="top"?"▲":"▼"}</div><div class="sb-inn">${s.inning}</div>`;
+  function fanTime(s){
+    if(!s.clock) return "";
+    const c=s.clock, ms=Number(c.elapsed||0)+(s.over||c.paused?0:Math.max(0,Date.now()-c.asOf));
+    const mins=Math.floor(Math.round(ms/1000)/60);
+    return Number.isFinite(mins)?Math.floor(mins/60)+":"+String(mins%60).padStart(2,"0"):"";
   }
-
-  function rname(x){ return (x && typeof x === "object" && x.n) ? String(x.n).slice(0,12) : ""; }
+  function scorebar(s){
+    const el=$("scorebar");
+    el.hidden=false;
+    function club(side){
+      const t=s[side], name=t.name||t.abbr||side;
+      const color=/^#[0-9a-f]{6}$/i.test(t.color)?t.color:"#294264";
+      const art=t.logo?`<img alt="" src="${esc(t.logo)}">`:`<span class="u-crest" style="background:${color}">${esc(String(t.abbr||name).slice(0,3).toUpperCase())}</span>`;
+      return `<div class="u-club ${side}">${art}<div><small>${side}</small><strong>${esc(name)}</strong></div><b>${esc(t.runs??0)}</b></div>`;
+    }
+    const count=["balls","strikes","outs"].map(k=>`<div><small>${k}</small><span>${Array.from({length:k==="balls"?3:2},(_,i)=>`<i class="${i<s[k]?"on":""}"></i>`).join("")}</span></div>`).join("");
+    el.innerHTML=`<div class="u-match">${club("away")}<div class="u-inn">
+      <span class="u-live">${s.over?"Final":s.clock?.paused?"Delay":"Live"}</span>
+      <strong>${s.half==="top"?"▲ Top ":"▼ Bot "}${esc(s.inning)}</strong>
+      ${s.clock?`<span id="fan-clock" class="u-clock">${fanTime(s)}</span>`:""}
+      </div>${club("home")}</div>
+      <div class="u-count" role="status" aria-label="${+s.balls||0} balls, ${+s.strikes||0} strikes, ${+s.outs||0} outs">${count}</div>`;
+  }
+  function sequence(q){
+    return String(q||"").match(/(?:swinging|looking|called) strike|foul tip|\S+/gi)||[];
+  }
+  function callStyle(t){
+    return /^ball\b/i.test(t)?"is-ball":/^(?:strike|swinging strike|looking strike|called strike)|strikes out/i.test(t)?"is-strike":"";
+  }
+  function pitchLabel(lab){return `<span class="${callStyle(lab)}">${esc(lab.charAt(0).toUpperCase()+lab.slice(1))}</span>`;}
   /* --- ball trail --------------------------------------------------------
      The result text names the fielder ("groundout 6-3", "single to LF",
      "flyout F8"), so the landing spot can be read straight off it. Positions
@@ -315,7 +320,7 @@
   const POS_XY = { 1:[160,146], 2:[160,208], 3:[248,124], 4:[205,105], 5:[72,124],
     6:[115,105], 7:[98,72], 8:[160,56], 9:[222,72] };
   const HOME_XY = [160, 196];
-  const BASE_XY = { first:[239,135], second:[160,92], third:[81,135] };
+  const BASE_XY = { first:[237,143.5], second:[160,93], third:[83,143.5] };
   // Where a fielder stands to take a throw, as opposed to where he fields the
   // ball. "6-3" ends at the first-base bag, not at the first baseman's depth.
   const COVER = { 1:"first", 2:"home", 3:"first", 4:"second", 5:"third", 6:"second" };
@@ -417,115 +422,24 @@
     return `<path class="trail" d="M${hx} ${hy} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x} ${y}"/>`
       + `<circle class="tball" cx="${x}" cy="${y}" r="4"/>`;
   }
-  function diamond(b, lastPlay, pitched){
-    const on = (x) => (x ? "on" : "");
-    const lbl = (x, y, a, n) => (n ? `<text class="rn" x="${x}" y="${y}" text-anchor="${a}">${esc(n)}</text>` : "");
-    const pad = (p, k) => {
-      const [x, y] = BASE_XY[k];
-      return `<rect class="bs ${on(b[k])}" x="${x - 7}" y="${y - 7}" width="14" height="14" rx="2" transform="rotate(45 ${x} ${y})"/>`;
-    };
-    // Same perspective the in-app replay uses: the view from behind home plate,
-    // so a ball to left field goes up and away rather than sideways.
-    // Fair territory as seen from behind home plate, on a 320x212 field.
-    // The foul lines run from the plate THROUGH first and third out to the
-    // poles. The infield is deliberately big in frame — this is a gamecast,
-    // not a survey, and everything that happens happens on the dirt.
-    const FAIR  = "M160 198 L33 97 Q160 -17 287 97 Z";
-    const GRASS = "M160 197 L39 101 Q160 -9 281 101 Z";
-    const arcPt = (t) => [
-      39 * (1 - t) * (1 - t) + 320 * t * (1 - t) + 281 * t * t,
-      101 - 220 * t * (1 - t),
-    ];
-    let stripes = "";
-    for (let i = 0; i < 10; i++) {
-      if (i % 2) continue;                       // every other wedge is the light cut
-      const a = arcPt(i / 10), c = arcPt((i + 1) / 10);
-      stripes += `<path d="M160 198 L${a[0].toFixed(1)} ${a[1].toFixed(1)} `
-        + `L${c[0].toFixed(1)} ${c[1].toFixed(1)} Z" fill="#2d8a4f" opacity=".6"/>`;
-    }
-    // A pitch: the ball leaves the rubber and arrives at the plate, with the
-    // mitt flash tinted by the call. 44 user units is mound to plate.
-    const call = /^ball\b/i.test(lastPlay || "") ? "ball"
-      : /^(strike|foul|swinging|looking)/i.test(lastPlay || "") ? "strike" : "";
-    const pitchFx = pitched ? `
-      <line class="pline" x1="160" y1="150" x2="160" y2="191"/>
-      <circle class="pball" cx="160" cy="150" r="3.1"/>
-      <circle class="pmitt ${call}" cx="160" cy="193" r="6"/>` : "";
-    return `<svg class="dia${pitched ? " pitched" : ""}" viewBox="0 0 320 212" aria-label="Field">
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#0a1836"/><stop offset="1" stop-color="#1d3f74"/>
-        </linearGradient>
-        <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#17512b"/><stop offset="1" stop-color="#1d6134"/>
-        </linearGradient>
-        <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#9a6a3f"/><stop offset="1" stop-color="#7d5130"/>
-        </linearGradient>
-        <radialGradient id="vig" cx="50%" cy="82%" r="82%">
-          <stop offset="52%" stop-color="#000" stop-opacity="0"/>
-          <stop offset="100%" stop-color="#000" stop-opacity=".5"/>
-        </radialGradient>
-        <linearGradient id="scrim" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#050d22" stop-opacity=".72"/>
-          <stop offset="1" stop-color="#050d22" stop-opacity="0"/>
-        </linearGradient>
-        <clipPath id="cgrass"><path d="${GRASS}"/></clipPath>
-      </defs>
-
-      <rect x="0" y="0" width="320" height="212" fill="url(#sky)"/>
-
-      <!-- stands beyond the wall, then the ground: a curved horizon, because a
-           straight one cuts a visible seam across the corners of the frame -->
-      <path d="M-6 76 Q160 -64 326 76 L326 100 Q160 -40 -6 100 Z" fill="#0a1733"/>
-      <path d="M-6 88 Q160 -52 326 88" fill="none" stroke="rgba(169,197,232,.12)" stroke-width="1.2"/>
-      <path d="M-6 100 Q160 -40 326 100 L326 212 L-6 212 Z" fill="url(#turf)"/>
-
-      <!-- warning track, then the grass inside it -->
-      <path d="${FAIR}" fill="#6b4324"/>
-      <path d="${GRASS}" fill="#23743e"/>
-      <g clip-path="url(#cgrass)">${stripes}</g>
-
-      <!-- outfield wall, padded rail, foul poles -->
-      <path d="M33 97 Q160 -17 287 97" fill="none" stroke="#132a52" stroke-width="6"/>
-      <path d="M33 94 Q160 -20 287 94" fill="none" stroke="#F5C518" stroke-width="1.4" opacity=".6"/>
-      <path d="M33 98 L33 76 M287 98 L287 76" stroke="#F5C518" stroke-width="2.2"
-            stroke-linecap="round" opacity=".8"/>
-
-      <!-- Infield skin, with the grass diamond cut inside it. The grass is a
-           true parallel offset of the four base paths, so the dirt is the same
-           width all the way round; eyeballing the corners made the paths fat at
-           first and third and thin everywhere else. -->
-      <path d="M160 202 L262 124 Q160 34 58 124 Z" fill="url(#skin)"/>
-      <path d="M160 182 L219 137 L160 105 L101 137 Z" fill="#23743e"/>
-      <path d="M160 182 L219 137 L160 105 L101 137 Z" fill="none"
-            stroke="rgba(255,255,255,.10)" stroke-width="1"/>
-
-      <!-- mound and the plate circle -->
-      <ellipse cx="160" cy="146" rx="19" ry="9" fill="#9a6a3f"/>
-      <ellipse cx="160" cy="144.3" rx="19" ry="9" fill="#a87849" opacity=".5"/>
-      <rect x="155" y="144.2" width="10" height="2.4" rx="1" fill="#fff" opacity=".85"/>
-      <ellipse cx="160" cy="196" rx="25" ry="12" fill="url(#skin)"/>
-
-      <!-- foul lines: plate through first and third, out to the poles -->
-      <path d="M160 196 L33 97 M160 196 L287 97" fill="none"
-            stroke="#fff" stroke-width="1.6" opacity=".7"/>
-      <path d="M134 184 L151 184 L149 208 L128 208 Z M186 184 L169 184 L171 208 L192 208 Z"
-            fill="none" stroke="#fff" stroke-width="1" opacity=".35"/>
-
-      ${pad(b, "second")}${pad(b, "first")}${pad(b, "third")}
-      <polygon class="hp" points="152,190 168,190 168,198 160,205 152,198"/>
-      <path d="M-4 212 L-4 206 Q160 197 324 206 L324 212 Z" fill="#0c1a3a"/>
-      <rect x="0" y="0" width="320" height="212" fill="url(#vig)" pointer-events="none"/>
-      <rect x="0" y="0" width="320" height="58" fill="url(#scrim)" pointer-events="none"/>
-      ${lbl(160, 84, "middle", rname(b.second))}
-      ${lbl(253, 139, "start", rname(b.first))}
-      ${lbl(67, 139, "end", rname(b.third))}
-      ${pitchFx}
-      ${trail(lastPlay)}
-      ${throwsFor(lastPlay)}
-      ${errorFx(lastPlay)}
-    </svg>`;
+  function diamond(b,lastPlay,pitched){
+    const bases={first:[554,259],second:[400,158],third:[246,259]};
+    const runners=Object.keys(bases).map(k=>{
+      if(!b[k]) return "";
+      const name=String(b[k].n||"Runner");
+      const show=name.length>14?name.slice(0,13)+"…":name;
+      return `<g transform="translate(${bases[k].join(" ")})" aria-label="${k} base ${esc(name)}">
+        <rect x="-14" y="-14" width="28" height="28" rx="4" transform="rotate(45)" fill="#fd7500" stroke="white" stroke-width="4"/>
+        <foreignObject x="-132" y="-104" width="264" height="80" class="u-fo"><div xmlns="http://www.w3.org/1999/xhtml" class="u-tagwrap"><span class="u-tag">${esc(show)}</span></div></foreignObject>
+      </g>`;
+    }).join("");
+    const call=callStyle(lastPlay).replace("is-","");
+    const pitchFx=pitched?`<line class="pline" x1="160" y1="142" x2="160" y2="196"/>
+      <circle class="pball" cx="160" cy="142" r="3.1"/>
+      <circle class="pmitt ${call}" cx="160" cy="196" r="6"/>`:"";
+    return `<div class="u-park"><svg viewBox="0 0 800 415" preserveAspectRatio="none" role="img" aria-label="Field. ${esc(Object.keys(bases).filter(k=>b[k]).map(k=>k+" base "+(b[k].n||"occupied")).join(", ")||"Bases empty")}">
+      <g class="dia${pitched?" pitched":""}" transform="translate(80 -28) scale(2)">${pitchFx}${trail(lastPlay)}${throwsFor(lastPlay)}${errorFx(lastPlay)}</g>
+      ${runners}</svg></div>`;
   }
 
   function feed(log){
@@ -536,24 +450,24 @@
       const key=(e.h||"")+e.i;
       if(key!==lastKey){ items.push(`<div class="inn-chip">${e.h==="top"?"Top":"Bottom"} ${e.i}</div>`); lastKey=key; }
       if(e.p){
-        if(!e.r) continue;
+        if(!e.r && !e.q) continue;
         const midTxt=Array.isArray(e.m)?e.m.map(x=>x&&x.t||"").join(" "):"";
         const scored=/scores|home run|walk-off|grand slam/i.test(e.r+" "+midTxt);
         // pitches and mid-at-bat events (steals, wild pitch, passed ball) in the
         // order they happened: ball - runners advance on wild pitch - ball - strike
-        const seq=(e.q||"").split(" ").filter(Boolean);
+        const seq=sequence(e.q);
         const mids=Array.isArray(e.m)?e.m.map(x=>({t:x&&x.t||"",at:(x&&typeof x.at==="number")?x.at:seq.length})):[];
         let line="";
         if(seq.length||mids.length){
           const parts=[];
           seq.forEach((lab,si)=>{
             mids.filter(m=>m.at===si).forEach(m=>parts.push(`<i class="mid">${esc(m.t)}</i>`));
-            parts.push(esc(lab));
+            parts.push(pitchLabel(lab));
           });
           mids.filter(m=>m.at>=seq.length).forEach(m=>parts.push(`<i class="mid">${esc(m.t)}</i>`));
           line=`<div class="q">${parts.join(" &middot; ")}</div>`;
         }
-        items.push(`<div class="pl ${scored?'scored':''}"><div class="b">${esc(e.b||"")}</div><div class="r">${esc(e.r)}</div>${line}</div>`);
+        items.push(`<div class="pl ${scored?'scored':''}"><div class="b">${esc(e.b||"")}</div><div class="r">${esc(e.r||"At bat")}</div>${line}</div>`);
       } else if(e.t){
         items.push(`<div class="pl ev ${e.k==="half"?"half":""}"><div class="r">${esc(e.t)}</div></div>`);
       }
@@ -621,6 +535,7 @@
   }
   function render(s){
     lastSnap = s;
+    scorebar(s);
     drawTabs();
     const pitchKey = `${s.inning}|${s.half}|${s.pitches}|${s.balls}|${s.strikes}|${s.outs}`;
     const pitched = !!lastPitchKey && pitchKey !== lastPitchKey && !s.over;
@@ -634,7 +549,7 @@
       $("content").innerHTML = log.length
         ? '<div class="plays">' + log.slice().reverse().map((e) => e.p
             ? `<div class="pl"><div class="b">${esc(e.b||"")}</div>`
-              + (e.q ? `<div class="q">${esc(e.q.split(" ").join(" · "))}</div>` : "")
+              + (e.q ? `<div class="q">${sequence(e.q).map(pitchLabel).join(" · ")}</div>` : "")
               + `<div class="r">${esc(e.r||"")}</div></div>`
             : `<div class="pl ev ${e.k==="half"?"half":""}"><div class="r">${esc(e.t||"")}</div></div>`).join("")
           + "</div>"
@@ -645,7 +560,6 @@
     renderLive(s, pitched);
   }
   function renderLive(s, pitched){
-    scorebar(s);
     $("content").className = "livegrid";
     updateVideo(s.video);
     const fw0 = $("feedwrap");
@@ -655,16 +569,12 @@
     const lsH = (s.linescore||[]).map(r=>`<td>${r.home==null?"·":r.home}</td>`).join("");
     const rhe = (t)=>`<td class="tot">${t.runs}</td><td>${t.hits!=null?t.hits:""}</td><td>${t.errors!=null?t.errors:""}</td>`;
     $("content").innerHTML = `
-      <div class="card">
-        <div class="field">
-          ${diamond(s.bases||{}, s.lastPlay || "", pitched)}
-          <div class="fld-l">${dots(s.balls,3,'')}${dots(s.strikes,2,'s')}${dots(s.outs,2,'o')}</div>
-          <div class="fld-r">PITCHES<b>${s.pitches!=null?s.pitches:0}</b></div>
-        </div>
-        ${s.lastPlay?`<div class="lastplay">${esc(s.lastPlay)}</div>`:""}
+      <div class="card same-field">
+        ${diamond(s.bases||{},s.lastPlay||"",pitched)}
+        ${s.lastPlay?`<div class="lastplay ${callStyle(s.lastPlay)}">${esc(s.lastPlay)}</div>`:""}
         <div class="strip">
           <span>${s.batter?`At bat: <b>${esc(s.batter)}</b>`:""}${s.onDeck?` · On deck: ${esc(s.onDeck)}`:""}</span>
-          <span>${s.pitcher?`Pitching: <b>${esc(s.pitcher)}</b>`:""}</span>
+          <span>${s.pitcher?`Pitching: <b>${esc(s.pitcher)}</b> · `:""}<b>${esc(s.pitches??0)}</b> pitches</span>
         </div>
       </div>
       <div class="card">
@@ -693,7 +603,7 @@
       '<div class="msg"><b>'+esc(msg)+'</b>'
       + (detail ? '<div style="font-size:12px;opacity:.75;margin-top:6px">'+esc(detail)+'</div>' : '')
       + '<div style="margin-top:12px"><button id="retry" style="font:inherit;padding:10px 18px;border-radius:10px;'
-      + 'border:1px solid #2B5AA0;background:rgba(255,255,255,.06);color:#fff;cursor:pointer">Try again</button></div>'
+      + 'border:1px solid #ef6900;background:#fd7500;color:#041330;cursor:pointer">Try again</button></div>'
       + '<div style="font-size:11px;opacity:.6;margin-top:10px">Game code: '+esc(code||"none")+'</div></div>';
     const b = $("retry");
     if(b) b.onclick = () => { $("status").textContent="Connecting…"; poll(); };
@@ -742,12 +652,20 @@
   function tickStatus(){
     const dot=$("dot"), st=$("status");
     if(!lastUpdated){ return; }
+    if(lastSnap?.over){st.textContent="Final";dot.classList.add("stale");return;}
     if(lastErr){ return; }               // don't overwrite a live error message
     const ago = Math.round((Date.now()-lastUpdated)/1000);
     if(ago>20){ dot.classList.add("stale"); st.textContent="Paused — reopen to refresh"; }
     else { dot.classList.remove("stale"); st.textContent = "LIVE · "+(ago<3?"just now":ago+"s ago"); }
   }
-  poll(); setInterval(poll, 4000); setInterval(tickStatus, 1000);
+  if(window.parent!==window && location.hash==="#coach"){
+    document.body.classList.add("coach-preview");
+    document.querySelector(".foot").textContent="Fan preview · View only";
+    window.showGamePreview=s=>{lastUpdated=Date.now();render(s)};
+  } else {
+    poll(); setInterval(poll,4000); setInterval(tickStatus,1000);
+  }
+  setInterval(()=>{const c=$("fan-clock");if(c&&lastSnap)c.textContent=fanTime(lastSnap)},1000);
 </script>
 </body>
 </html>
