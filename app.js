@@ -1371,7 +1371,18 @@ const persistGames = (list) => {
             catch (_b) { }
         });
 };
+// Display name and small trajectory illustration for each contact type.
+const CONTACT = {
+    ground:["Ground ball","M5 29Q15 8 26 29Q34 18 42 29Q48 24 56 29"],
+    line:["Line drive","M5 29Q31 13 56 29"],
+    fly:["Fly ball","M5 29Q28 -19 56 29"],
+    pop:["Pop-up","M22 29C25 -5 49 -5 56 29"],
+    bunt:["Bunt","M28 29Q34 18 42 29Q49 25 56 29"]
+};
+const SPRAY_ZONES=[[1,400,256],[2,400,329],[3,538,236],[4,480,167],[5,262,236],[6,320,167],[7,193,125],[8,400,71],[9,607,125]];
 const GD_PATHS={
+ back:'M14 5l-7 7 7 7',
+ spray:'M12 21 2 8Q12-2 22 8L12 21M12 21 9 8M12 21l4-9M8 8h2M15 12h2',
  calendar:'M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M7 3v4M17 3v4M3 10h18M8 15h2M14 15h2',
  save:'M4 3h12l5 5v13H3V3ZM7 3v6h9V3M7 21v-7h10v7',
  upload:'M3 16v5h18v-5M12 16V3M6 9l6-6 6 6',
@@ -1467,7 +1478,7 @@ function DugoutScorecard() {
     const [fcMenu, setFcMenu] = useState(false);
     const [fieldPick, setFieldPick] = useState(null); // {label, isK} | null — fielder picker for batted outs
     const [fieldSeq, setFieldSeq] = useState([]); // positions tapped, e.g. [6,3]
-    const [hitTraj, setHitTraj] = useState(""); // optional: ground / line / fly on a hit
+
     const [sacMenu, setSacMenu] = useState(false);
     const [dpMenu, setDpMenu] = useState(false);
     const [tagMenu, setTagMenu] = useState(false);
@@ -4173,7 +4184,7 @@ function DugoutScorecard() {
     /* --- play outcomes (one tap, auto baserunning) --- */
     // loc: fielder position number (1-9) where the ball was hit, or "" if skipped.
     // The scorebook cell reads "1B8" — a single to center.
-    const playHit = (basesTaken, label, loc, over, hold) => mutate((g) => {
+    const playHit = (basesTaken, label, loc, over, hold, contact) => mutate((g) => {
         addPitch(g);
         g.openK = null;
         const bIdxForHit = g.batter[battingSide];
@@ -4216,9 +4227,14 @@ function DugoutScorecard() {
         // "over the CF fence" vs the (default) inside-the-park "to CF" — most
         // youth home runs never leave the yard, so plain HR keeps the old wording
         // and old games replay unchanged.
-        const desc = `${label}${where ? (over ? ` over the ${where} fence` : ` to ${where}`) : ""}${runs ? ` — ${runs} score${runs > 1 ? "" : "s"}` : ""}`;
+        const shape=CONTACT[contact?.kind]?.[0];
+        const desc = `${label}${shape?" · "+shape.toLowerCase():""}${where ? (over ? ` over the ${where} fence` : ` to ${where}`) : ""}${runs ? ` — ${runs} score${runs > 1 ? "" : "s"}` : ""}`;
         closePA(g, desc, `${name}: ${desc}`, hitTag);
-        g.openHit = { b: bIdxForHit, log: g.log.length - 1 };
+        const logIndex=lastPAIdx(g);
+        const row=g.log[logIndex];
+        if(contact?.kind) row.hitType=contact.kind;
+        if(contact?.point) row.spray={...contact.point,tag:hitTag,num:g.lineup[battingSide][bIdxForHit].num};
+        g.openHit = { b: bIdxForHit, log: logIndex };
         if (g.bases.first || g.bases.second || g.bases.third)
             g.openPlay = g.log.length - 1;
         nextBatter(g);
@@ -4349,13 +4365,9 @@ function DugoutScorecard() {
     const openFieldSeq = (title, instr, onRecord) => { setFieldSeq([]); setFieldPick({ label: "seq", isK: false, title, instr, onRecord }); };
     // one tap, records immediately — used for charging an error to a fielder
     const openFieldOne = (title, instr, onRecord) => { setFieldSeq([]); setFieldPick({ label: "one", isK: false, single: true, title, instr, onRecord }); };
-    // Same picker, plus an optional ground / liner / fly row — used for hits.
-    const openFieldHit = (title, instr, onRecord) => { setFieldSeq([]); setHitTraj(""); setFieldPick({ label: "one", isK: false, single: true, hitType: true, title, instr, onRecord }); };
-    const cancelFieldPick = () => { setFieldPick(null); setFieldSeq([]); setHitTraj(""); };
+    const cancelFieldPick = () => { setFieldPick(null); setFieldSeq([]); };
     const finishFieldPick = (note) => {
         const fp = fieldPick;
-        if (fp && fp.hitType && hitTraj)
-            note = `${hitTraj} ${note}`; // "line to LF", "ground to SS"
         if (!fp)
             return;
         if (fp.onRecord)
@@ -6633,6 +6645,11 @@ function DugoutScorecard() {
             pitches: fp ? fp.pitches || 0 : 0,
             pitcher: fp ? outName(fieldingSide, fp.name, hideFld) : "",
             lastPlay: scrub(g.lastPlay || ""),
+            // Only broadcast the coordinates of the hit still on the ticker.
+            landing: (()=>{
+                const row=g.log[g.log.length-1];
+                return row?.spray&&g.lastPlay===numLabel(row.batter,row.spray.num)+": "+row.result?[row.spray.x,row.spray.y]:null;
+            })(),
             clock: g.startedAt ? {elapsed:elapsedMs(g, Date.now()), asOf:Date.now(), paused:!!g.pausedAt} : null,
             // tournament context for the hub — team-level only, no player names
             ev: (game && game.eventName) || eventName || "",
@@ -8230,6 +8247,133 @@ function DugoutScorecard() {
     };
     const gdPitchClass = label => /^ball(?: |$)/i.test(label) ? "pitch-ball" :
         /^(?:(?:swinging|looking|called) )?strike|strikes out/i.test(label) ? "pitch-strike" : "";
+    // Keep the draft separate from the game. Saving a hit is one undoable play.
+    const [hitDraft,setHitDraft]=useState(null);
+    const hitModal=useRef(null);
+    const scoringHit=useRef(false);
+    const openHitDraft=bases=>{
+        scoringHit.current=false;
+        setHitDraft({gameId:game.id,side:battingSide,bases,kind:null,point:null});
+    };
+    const viewSpray=()=>setHitDraft({review:true,gameId:game.id,side:battingSide,player:""});
+    const dismissHit=()=>setHitDraft(null);
+    useEffect(()=>{
+        if(!hitDraft)return;
+        if(phase!=="game"||game?.id!==hitDraft.gameId){dismissHit();return}
+        const dialog=hitModal.current;
+        if(!dialog)return;
+        if(!dialog.open){
+            if(dialog.showModal)dialog.showModal();
+            else dialog.setAttribute("open","");
+        }
+    },[hitDraft,phase,game?.id]);
+    const hitStage=!hitDraft?"":hitDraft.review?"review":hitDraft.kind===null?"kind":"location";
+    useEffect(()=>{
+        if(hitStage&&hitModal.current){
+            hitModal.current.scrollTop=0;
+            hitModal.current.querySelector("h3")?.focus({preventScroll:true});
+        }
+    },[hitStage]);
+    const hitWindow=()=>{
+        const h=gdEl,btn=gdBtn,ic=gdIcon,d=hitDraft;
+        const {side,kind,bases,point,review}=d;
+        const update=patch=>setHitDraft(prev=>prev&&({...prev,...patch}));
+        const hit=["","Single","Double","Triple"][bases];
+        const batter=game.lineup[side][game.batter[side]];
+        const choose=kind===null&&!review;
+        const all=game.log.filter(row=>row.type==="pa"&&row.side===side&&row.spray);
+        const playerKey=row=>JSON.stringify([row.bi,row.batter]);
+        const rows=review?all.filter(row=>!d.player||playerKey(row)===d.player):
+            all.filter(row=>row.bi===game.batter[side]&&row.batter===batter.name);
+        const save=spot=>{
+            if(scoringHit.current||game.over||game.id!==d.gameId||battingSide!==side)return;
+            scoringHit.current=true;
+            playHit(bases,hit.toLowerCase(),spot?String(spot.pos):"",false,false,{kind,point:spot});
+            dismissHit();
+        };
+        const back=()=>{
+            if(choose){dismissHit();gdSetMenu("play")}
+            else update({kind:null,point:null,hint:""});
+        };
+        const header=h("div",{className:"sp-head"},
+            h("div",null,h("div",{className:"sp-caption"},review?"Game report":hit+" · "+numLabel(batter.name,batter.num)),
+                h("h3",{tabIndex:-1,id:"sp-title"},choose?"Hit type":"Spray chart")),
+            btn("",dismissHit,"u-icon","close",false,review?"Close spray chart":"Cancel hit"));
+        const foot=(a,b)=>h("div",{className:"sp-foot"},a,b);
+        const goBack=btn("Back",back,"u-link","back");
+        const options=()=>h(React.Fragment,null,
+            h("p",null,"How did the ball come off the bat?"),
+            h("div",{className:"sp-choices"},Object.entries(CONTACT).map(([id,[title,path]])=>
+                h("button",{key:id,type:"button",className:"u-btn sp-choice",onClick:()=>update({kind:id})},
+                    h("svg",{viewBox:"0 0 64 38","aria-hidden":true},
+                        h("path",{d:"M3 34H61",stroke:"currentColor",opacity:.34,strokeWidth:1.8,strokeLinecap:"round"}),
+                        h("path",{d:path,fill:"none",stroke:"currentColor",strokeWidth:2.8,strokeLinecap:"round"}),
+                        h("circle",{cx:56,cy:29,r:4.5,fill:"#fd7500"})),title))),
+            foot(goBack,btn("Skip type",()=>update({kind:""}),"u-link")));
+        const field=(editing)=>{
+            // The park artwork and stored coordinates share an 800 x 415 viewBox.
+            const mark=(x,y,pos)=>update({point:{x,y,pos},hint:""});
+            const tap=e=>{
+                const rect=e.currentTarget.getBoundingClientRect();
+                const x=Math.round((e.clientX-rect.left)*800/rect.width);
+                const y=Math.round((e.clientY-rect.top)*415/rect.height);
+                const dx=Math.abs(x-400);
+                // The fence is a symmetric cubic Bézier, from foul pole to foul pole.
+                let lo=0,hi=1;
+                for(let i=0;i<12;i++){
+                    const t=(lo+hi)/2;
+                    if(74+363*t+867*t*t-578*t*t*t<x)lo=t;else hi=t;
+                }
+                const fence=142-456*lo*(1-lo);
+                if(dx>326||y<fence-3||y>365-dx*222/326){
+                    update({point:null,hint:"Tap inside the foul lines and the outfield fence."});return;
+                }
+                const nearest=SPRAY_ZONES.reduce((best,z)=>Math.hypot(x-z[1],y-z[2])<Math.hypot(x-best[1],y-best[2])?z:best);
+                mark(x,y,nearest[0]);
+            };
+            const style=(x,y)=>({left:x/8+"%",top:y/4.15+"%"});
+            const trace=(p,key,active)=>{
+                const colour=active?"#ff7900":"#fff";
+                return h("g",{key,opacity:active?1:.86},
+                    h("path",{d:"M400 364L"+p.x+" "+p.y,stroke:colour,strokeWidth:active?5:3,strokeDasharray:active?"":"8 6"}),
+                    h("ellipse",{cx:p.x,cy:p.y,rx:active?16:11,ry:active?12:8,stroke:active?"white":"#041330",strokeWidth:active?4:2,fill:colour}));
+            };
+            return h("div",{className:"sp-field"+(editing?" editable":""),role:"group","aria-label":editing?"Tap where the ball went":"Hit locations",
+                onClick:editing?tap:undefined},
+                h("svg",{viewBox:"0 0 800 415",preserveAspectRatio:"none","aria-hidden":true},
+                    h("path",{d:"M0 0H800V415H0Z M74 142C195 -10 605 -10 726 142L400 364Z",fill:"#031833",fillRule:"evenodd",opacity:.37}),
+                    rows.map((row,i)=>trace(row.spray,i,false)),point&&trace(point,"current",true)),
+                editing&&SPRAY_ZONES.map(([n,x,y])=>h("button",{key:n,type:"button",className:"sp-zone",style:style(x,y),
+                    "aria-label":"Mark "+posLabel(n),"aria-pressed":point?.pos===n,onClick:e=>{
+                        // Pointer taps keep their exact coordinates. A keyboard or
+                        // assistive activation uses the middle of the chosen zone.
+                        if(!e.detail){e.stopPropagation();mark(x,y,n)}
+                    }},posLabel(n))));
+        };
+        const locate=()=>h(React.Fragment,null,
+            h("p",null,kind?h("strong",null,CONTACT[kind][0]+" · "):null,"Tap where the ball went."),
+            field(true),
+            h("div",{className:"sp-location","aria-live":"polite"},
+                d.hint|| (point?h("span",null,h("b",null,"To "+posLabel(point.pos))," · Tap again to move"):rows.length?"White dots show this batter’s previous hits.":"Tap the field or choose a position.")),
+            foot(goBack,point?btn("Save "+hit.toLowerCase(),()=>save(point),"u-primary","check"):
+                btn("Skip location",()=>save(null),"u-link")));
+        const report=()=>{
+            const people=new Map(all.map(row=>[playerKey(row),numLabel(row.batter,row.spray.num)]));
+            return h(React.Fragment,null,
+                h("div",{className:"sp-sides"},["away","home"].map(sd=>h("button",{type:"button",key:sd,className:"u-btn","aria-pressed":side===sd,onClick:()=>update({side:sd,player:""})},teams[sd].name||sd))),
+                h("select",{className:"dg-sel","aria-label":"Filter spray chart by batter",value:d.player,onChange:e=>update({player:e.target.value})},
+                    h("option",{value:""},"All batters"),Array.from(people,([id,n])=>h("option",{key:id,value:id},n))),
+                field(false),
+                h("div",{className:"sp-location"},rows.length?rows.length+" mapped hit"+(rows.length===1?"":"s"):"No hits mapped for this team yet."),
+                rows.slice().reverse().map((row,i)=>h("div",{key:i,className:"sp-row"},
+                    h("b",null,(row.h==="top"?"T":"B")+row.i),h("div",null,h("strong",null,numLabel(row.batter,row.spray.num)),h("span",null,
+                        [CONTACT[row.hitType]?.[0],posLabel(row.spray.pos)].filter(Boolean).join(" · "))),h("b",null,row.spray.tag))));
+        };
+        return h("dialog",{ref:hitModal,className:"modal sp-dialog","aria-labelledby":"sp-title",onCancel:e=>{e.preventDefault();dismissHit()},
+            onClick:e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dismissHit()}}},
+            header,review?report():choose?options():locate());
+    };
+
     const gdScorer=()=>{
       const h=gdEl,b=gdBtn,ic=gdIcon,sd=battingSide,fs=fieldingSide;
       const p=curP(game,fs), pc=p.pitches, status=pitchStatus(pc);
@@ -8290,7 +8434,7 @@ function DugoutScorecard() {
         return h("div",{className:"modal-back",onClick:()=>gdSetMenu("")},h("div",{className:"modal u-dialog",role:"dialog","aria-modal":true,onClick:e=>e.stopPropagation()},
           h("div",{className:"u-row"},h("h3",null,({play:"Ball in play",more:"More actions",runners:"Manage runners"})[gdMenu]),b("",()=>gdSetMenu(""),"u-icon","close",false,"Close")),
           gdMenu==="play"?h(React.Fragment,null,
-            group("Hits",entry("Single",()=>openFieldHit("Single","Tap where the ball was hit.",loc=>playHit(1,"single",loc))),entry("Double",()=>openFieldHit("Double","Tap where the ball was hit.",loc=>playHit(2,"double",loc))),entry("Triple",()=>openFieldHit("Triple","Tap where the ball was hit.",loc=>playHit(3,"triple",loc))),entry("Home run",()=>setHrMenu(true))),
+            group("Hits",entry("Single",()=>openHitDraft(1)),entry("Double",()=>openHitDraft(2)),entry("Triple",()=>openHitDraft(3)),entry("Home run",()=>setHrMenu(true))),
             group("Outs",entry("Groundout",()=>openFieldPick("groundout",false)),entry("Flyout",()=>openFieldPick("flyout",false)),entry("Pop up",()=>setPopMenu(true)),entry("Lineout",()=>openFieldPick("lineout",false)),entry("Strikeout",()=>playOut("strikeout",true)),entry("Double play",()=>setDpMenu(true),game.outs>=2||!occupied)),
             group("Other outcomes",entry("Fielder’s choice",()=>setFcMenu(true),!occupied),entry("Sacrifice",()=>setSacMenu(true),!occupied),entry("Error",()=>askError("Error",ek=>openFieldOne(ek==="t"?"Throwing error":ek==="f"?"Fielding error":"Error","Tap the fielder charged with it.",pos=>playError(pos,ek)))),entry("Other plays",()=>setMoreMenu(true))))
           :gdMenu==="more"?h(React.Fragment,null,
@@ -8451,10 +8595,10 @@ function DugoutScorecard() {
            h("div",{className:"u-row u-tabs"},h("div",null,...["Play-by-play","Lineup","Line score"].map((title,i)=>game.over&&i===1?null:b(title,()=>gdSetTab(i),tab===i?"sel":"",["list","team","chart"][i]))),
            b(tab===0?"Edit plays":tab===1?"Edit lineup":"Reports",()=>tab===0?setPbpOpen(true):tab===1?lineEdit(sd):setShareOpen(true),"u-link")),
            tab===0?h(React.Fragment,null,h("button",{className:"u-ticker "+gdPitchClass(game.lastPlay),onClick:()=>setPbpOpen(true)},h("small",null,"Latest"),game.lastPlay),gameLog):tab===1?lineup:lines),
-         h("div",{className:"u-tools"},b("Saved games",()=>setGamesOpen(true),"u-soft","book"),b("Share & export",()=>setShareOpen(true),"u-soft","fan"),b("Pitch sheet",()=>setSheetOpen(true),"u-soft","list"),b("Stats",()=>{setSitSide(sd);setSitBi(null);setSitOpen(true)},"u-soft","chart"),
+         h("div",{className:"u-tools"},b("Spray chart",viewSpray,"u-soft sp-open","spray"),b("Saved games",()=>setGamesOpen(true),"u-soft","book"),b("Share & export",()=>setShareOpen(true),"u-soft","fan"),b("Pitch sheet",()=>setSheetOpen(true),"u-soft","list"),b("Stats",()=>{setSitSide(sd);setSitBi(null);setSitOpen(true)},"u-soft","chart"),
            game.over?b("Decisions",()=>setDecisionsOpen(true),"u-soft"):b("End half",manualEndHalf,"u-soft"),
            game.over?b("Undo final",undo,"u-soft","undo",!history.length):b("Call it final",endGame,"u-soft")),
-         picker());
+         picker(),hitDraft&&hitWindow());
     };
 
 
@@ -10795,7 +10939,7 @@ function DugoutScorecard() {
                         React.createElement("button", { className: "dg ghost", style: { width: "100%" }, onClick: () => { setSettingsOpen(false); setSetPane(null); } }, "Done"),
                         React.createElement("p", { className: "set-ver" },
                             "DugoutIQ \u2014 Manage the Game \u00B7 App v",
-                            APP_VERSION + " · Game Day 4"))))); })(),
+                            APP_VERSION + " · Game Day 5"))))); })(),
             liveOpen && (React.createElement("div", { className: "modal-back", onClick: () => setLiveOpen(false) },
                 React.createElement("div", { className: "modal", onClick: (e) => e.stopPropagation() },
                     React.createElement("h3", null, "Live spectator link"),
@@ -11266,15 +11410,6 @@ function DugoutScorecard() {
                     React.createElement("p", null, fieldPick.instr || (isAirOut(fieldPick.label)
                         ? "Tap the fielder who made the catch."
                         : "Tap the fielders in order (e.g. SS then 1B = 6-3).")),
-                    // Optional trajectory for hits. Skip it and nothing changes;
-                    // set it and the notation and the spectator trail improve.
-                    fieldPick.hitType && React.createElement("div", { className: "btnrow", style: { gridTemplateColumns: "repeat(4,1fr)", marginBottom: 8 } },
-                        [["", "\u2014"], ["ground", "Ground"], ["line", "Liner"], ["fly", "Fly"]].map(([v, l]) => React.createElement("button", {
-                            key: v || "none",
-                            className: `dg ${(hitTraj || "") === v ? "" : "ghost"}`,
-                            style: { fontSize: 12, padding: "8px 2px" },
-                            onClick: () => setHitTraj(v),
-                        }, l))),
                     !isAirOut(fieldPick.label) && !fieldPick.single && (React.createElement("div", { style: { textAlign: "center", fontFamily: "'Saira Condensed', sans-serif", fontSize: "26px", fontWeight: 700, color: "#F5C518", letterSpacing: ".05em", margin: "4px 0 10px", minHeight: "30px" } }, fieldNote(fieldPick.label, fieldSeq) || "\u2014")),
                     React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "8px", marginBottom: "12px" } }, FPOS.map((p) => React.createElement("button", { key: p.n, className: "dg outb", onClick: () => pickField(p.n) },
                         p.l,

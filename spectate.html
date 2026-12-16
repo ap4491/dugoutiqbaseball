@@ -403,13 +403,15 @@
     }
     return null;
   }
-  function trail(text){
-    const p = ballSpot(text);
+  function trail(text,landing){
+    const mapped=Array.isArray(landing)&&landing.length===2&&landing.every(Number.isFinite)
+      &&landing[0]>=0&&landing[0]<=800&&landing[1]>=0&&landing[1]<=415;
+    const p = mapped ? [(landing[0]-80)/2,(landing[1]+28)/2] : ballSpot(text);
     if (!p) return "";
     const [x, y] = p;
     // the scorer may have stated the trajectory ("line to LF", "ground to SS");
     // otherwise infer it from the result as before
-    const stated = /\bground\b/i.test(text) ? "ground"
+    const stated = /\b(?:ground|bunt)\b/i.test(text) ? "ground"
       : /\bline\b|lineout|\bL[1-9]\b/i.test(text) ? "line"
       : /\bfly\b|flyout|\bF[1-9]\b|\bpop\b|\bP[1-9]\b/i.test(text) ? "fly" : "";
     const grounder = stated ? stated === "ground"
@@ -422,7 +424,7 @@
     return `<path class="trail" d="M${hx} ${hy} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x} ${y}"/>`
       + `<circle class="tball" cx="${x}" cy="${y}" r="4"/>`;
   }
-  function diamond(b,lastPlay,pitched){
+  function diamond(b,lastPlay,pitched,landing){
     const bases={first:[554,259],second:[400,158],third:[246,259]};
     const runners=Object.keys(bases).map(k=>{
       if(!b[k]) return "";
@@ -438,7 +440,7 @@
       <circle class="pball" cx="160" cy="142" r="3.1"/>
       <circle class="pmitt ${call}" cx="160" cy="196" r="6"/>`:"";
     return `<div class="u-park"><svg viewBox="0 0 800 415" preserveAspectRatio="none" role="img" aria-label="Field. ${esc(Object.keys(bases).filter(k=>b[k]).map(k=>k+" base "+(b[k].n||"occupied")).join(", ")||"Bases empty")}">
-      <g class="dia${pitched?" pitched":""}" transform="translate(80 -28) scale(2)">${pitchFx}${trail(lastPlay)}${throwsFor(lastPlay)}${errorFx(lastPlay)}</g>
+      <g class="dia${pitched?" pitched":""}" transform="translate(80 -28) scale(2)">${pitchFx}${trail(lastPlay,landing)}${throwsFor(lastPlay)}${errorFx(lastPlay)}</g>
       ${runners}</svg></div>`;
   }
 
@@ -570,7 +572,7 @@
     const rhe = (t)=>`<td class="tot">${t.runs}</td><td>${t.hits!=null?t.hits:""}</td><td>${t.errors!=null?t.errors:""}</td>`;
     $("content").innerHTML = `
       <div class="card same-field">
-        ${diamond(s.bases||{},s.lastPlay||"",pitched)}
+        ${diamond(s.bases||{},s.lastPlay||"",pitched,s.landing)}
         ${s.lastPlay?`<div class="lastplay ${callStyle(s.lastPlay)}">${esc(s.lastPlay)}</div>`:""}
         <div class="strip">
           <span>${s.batter?`At bat: <b>${esc(s.batter)}</b>`:""}${s.onDeck?` · On deck: ${esc(s.onDeck)}`:""}</span>
