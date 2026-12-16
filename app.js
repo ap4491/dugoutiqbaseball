@@ -8052,7 +8052,26 @@ function DugoutScorecard() {
     useEffect(()=>{if(!gdMenu)return; const close=e=>{if(e.key==="Escape")gdSetMenu("")};window.addEventListener("keydown",close);return ()=>window.removeEventListener("keydown",close)},[gdMenu]);
     const gdEl=React.createElement;
     const gdIcon=(name,size=19)=>gdEl("svg",{width:size,height:size,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:name==="dots"?4:1.9,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true},gdEl("path",{d:GD_PATHS[name]}));
-    const gdBtn=(txt,fn,cls="",ic="",disabled=false,title="")=>gdEl("button",{type:"button",className:"u-btn "+cls,onClick:fn,disabled,title:title||undefined,"aria-label":title||undefined},ic&&gdIcon(ic),txt);
+    // Two-tone section icons. Keep roster, sharing and field tools independent.
+    const sectionIcon = name => {
+        const h=gdEl;
+        const line=d=>h("path",{d});
+        const orange=d=>h("path",{d,fill:"var(--section-accent, #b44600)",stroke:"none"});
+        const svg=(...children)=>h("svg",{width:24,height:24,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:1.8,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true},...children);
+        switch(name){
+            case "scorecard":return svg(
+                line("M7.5 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M14.5 4H17a2 2 0 0 1 2 2v2M8.5 2h5a1 1 0 0 1 1 1v2.5h-7V3a1 1 0 0 1 1-1ZM7 10h7M7 14h4"),
+                orange("M12.8 18.2 20 11a1.3 1.3 0 0 1 1.84 0l.9.9a1.3 1.3 0 0 1 0 1.84l-7.2 7.2-3.6.9Z"));
+            case "gameday":return svg(
+                line("M4 3.5h16a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H4A2.5 2.5 0 0 1 1.5 15V6A2.5 2.5 0 0 1 4 3.5ZM12 17.5V21M7.5 21h9"),
+                h("circle",{cx:12,cy:10.5,r:5,stroke:"none",fill:"var(--section-accent, #b44600)"}),
+                h("path",{d:"M8.7 6.8Q12 10.5 8.7 14.2M15.3 6.8Q12 10.5 15.3 14.2",stroke:"#041330",strokeWidth:1.35}));
+            case "jersey":return svg(
+                line("M8.5 2.5a3.5 3.5 0 0 0 7 0l4.2 1.7 3.1 5.7-4 2.2V21a.5.5 0 0 1-.5.5H5.7a.5.5 0 0 1-.5-.5v-8.9l-4-2.2 3.1-5.7ZM5.2 12.1V9M18.8 12.1V9"),
+                orange("M9 9h6v1.7l-3.2 7h-2.5l3.2-6.7H9Z"));
+        }
+    };
+    const gdBtn=(txt,fn,cls="",ic="",disabled=false,title="")=>gdEl("button",{type:"button",className:"u-btn "+cls,onClick:fn,disabled,title:title||undefined,"aria-label":title||undefined},ic&&(sectionIcon(ic)||gdIcon(ic)),txt);
     const gdHome=()=>{                        setFxSheet(null); setTeamForm(null);
                         if (phase !== "setup") setPhase("setup");
                         setHomeMode(true);
@@ -8297,7 +8316,7 @@ function DugoutScorecard() {
         const links=h("section",{className:"th-card th-links"},
             b("Saved games ("+games.length+")",()=>setGamesOpen(true),"u-link","book"),
             b("Game setup",()=>{if(game){setConfirmNew(true);return}setHomeMode(false);try{localStorage.setItem("dugoutiq-home-v1","0")}catch{}},"u-link","diamond"));
-        const title=group("title",h("h1",null,"Team hub"),group("tools",
+        const title=group("title",h("h1",null,"Team Hub"),group("tools",
             clubs.length>1&&h("label",{className:"th-switch"},ic("swap",17),"Switch team",h("select",{"aria-label":"Switch team",value:t.id,onChange:e=>{
                 const club=clubs.find(c=>String(c.id)===e.target.value);
                 if(club){setTeamPage(club.id);setTeamTab("schedule")}
@@ -8433,9 +8452,9 @@ function DugoutScorecard() {
         return h("header",{className:"u-header"},h("div",{className:"u-head"},
           h("div",{className:"u-brand"},h("img",{src:"logo.png",alt:"DugoutIQ"})),
           licensed&&h("nav",{className:"u-nav"},
-             gdBtn(playing?"Scorekeeper":game?"Resume":"Scorekeeper",()=>{if(game)setPhase("game");else setHomeMode(false);window.scrollTo(0,0)},playing||!homeMode?"sel":"","diamond"),
-             playing?gdBtn("Fan view",showFans,"","fan"):gdBtn("Games",()=>setGamesOpen(true),"","book"),
-             gdBtn("Team hub",gdHome,phase==="setup"&&homeMode?"sel":"","team")),
+             gdBtn(playing?"Scorekeeper":game?"Resume":"Scorekeeper",()=>{if(game)setPhase("game");else setHomeMode(false);window.scrollTo(0,0)},playing||!homeMode?"sel":"","scorecard"),
+             playing?gdBtn("Live Gameday",showFans,"","gameday"):gdBtn("Games",()=>setGamesOpen(true),"","book"),
+             gdBtn("Team Hub",gdHome,phase==="setup"&&homeMode?"sel":"","jersey")),
           h("div",{className:"u-actions"},
             gdBtn("",()=>gdSetNight(n=>!n),"u-icon",gdNight?"sun":"moon",false,gdNight?"Daylight mode":"Night mode"),
             licensed&&gdBtn("",()=>setSettingsOpen(true),"u-icon","tune",false,"Settings"),
@@ -8620,10 +8639,10 @@ function DugoutScorecard() {
           b("",()=>gdSetLarge(v=>!v),"u-expand",gdLarge?"close":"expand",false,gdLarge?"Collapse diamond":"Expand diamond"));
       const picker=()=>{
         if(!gdMenu)return null;
-        if(gdMenu==="fans")return h("dialog",{className:"u-fan-panel",ref:fanPanel,"aria-label":"Fan view",onCancel:e=>{e.preventDefault();gdSetMenu("")}},
-            h("div",{className:"u-fan-bar"},b("Back to scorekeeper",()=>gdSetMenu(""),"u-btn-return","diamond"),b(liveCode?"Live link":"Share live",()=>{gdSetMenu("");if(liveCode)setLiveOpen(true);else gdSetMenu("broadcast")},"u-primary")),
-            h("iframe",{ref:fanFrame,title:"Fan scoreboard",src:"spectate.html#coach",onLoad:sendFanView,allowFullScreen:true}));
-        if(gdMenu==="broadcast")return h("div",{className:"modal-back",onClick:()=>gdSetMenu("")},h("div",{className:"modal u-dialog",role:"dialog","aria-modal":true,onClick:e=>e.stopPropagation()},h("div",{className:"u-row"},h("h3",null,"Fan view"),b("",()=>gdSetMenu(""),"u-icon","close",false,"Close")),h("p",null,"Starting a live link sends game updates to the spectator page. Anyone with the link can follow the play-by-play. Check your team’s name display settings first."),h("div",{className:"u-options"},b("Start live link",()=>{gdSetMenu("");startLive()},"u-primary"),b("Cancel",()=>gdSetMenu(""),"u-soft"))));
+        if(gdMenu==="fans")return h("dialog",{className:"u-fan-panel",ref:fanPanel,"aria-label":"Live Gameday",onCancel:e=>{e.preventDefault();gdSetMenu("")}},
+            h("div",{className:"u-fan-bar"},b("Back to Scorekeeper",()=>gdSetMenu(""),"u-btn-return","scorecard"),b(liveCode?"Live link":"Share live",()=>{gdSetMenu("");if(liveCode)setLiveOpen(true);else gdSetMenu("broadcast")},"u-primary")),
+            h("iframe",{ref:fanFrame,title:"Live Gameday scoreboard",src:"spectate.html#coach",onLoad:sendFanView,allowFullScreen:true}));
+        if(gdMenu==="broadcast")return h("div",{className:"modal-back",onClick:()=>gdSetMenu("")},h("div",{className:"modal u-dialog",role:"dialog","aria-modal":true,onClick:e=>e.stopPropagation()},h("div",{className:"u-row"},h("h3",null,"Live Gameday"),b("",()=>gdSetMenu(""),"u-icon","close",false,"Close")),h("p",null,"Starting a live link sends game updates to the spectator page. Anyone with the link can follow the play-by-play. Check your team’s name display settings first."),h("div",{className:"u-options"},b("Start live link",()=>{gdSetMenu("");startLive()},"u-primary"),b("Cancel",()=>gdSetMenu(""),"u-soft"))));
         const entry=(title,fn,disabled=false,cls="")=>h("button",{key:title,className:"u-btn u-opt "+cls,disabled,onClick:()=>{gdSetMenu("");fn()}},title);
         const occupied=game.bases.first||game.bases.second||game.bases.third;
         const group=(title,...buttons)=>h("section",null,h("small",null,title),h("div",{className:"u-options"},...buttons));
@@ -10859,7 +10878,7 @@ function DugoutScorecard() {
                         liveOn ? "Broadcasting live" : "Paused",
                         " \u00B7 this link stays the same even if you close or reload the app."),
                     React.createElement("p", null, "Share it. Anyone who opens it watches the game update live \u2014 view only, no controls. It refreshes itself every few seconds."),
-                    liveCode && game && phase==="game" && React.createElement("button",{type:"button",className:"u-fanlink",onClick:showFans},"Open fan view"), React.createElement("input", { readOnly: true, value: liveLink(), onFocus: (e) => e.target.select(), style: {
+                    liveCode && game && phase==="game" && React.createElement("button",{type:"button",className:"u-fanlink",onClick:showFans},"Open Live Gameday"), React.createElement("input", { readOnly: true, value: liveLink(), onFocus: (e) => e.target.select(), style: {
                             width: "100%",
                             padding: "10px",
                             borderRadius: "8px",

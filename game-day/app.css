@@ -128,7 +128,22 @@ body .gd-root{--gap:12px;padding-bottom:calc(96px + env(safe-area-inset-bottom))
 /* DugoutIQ crest palette. Keep pitch status and club colours independent. */
 .u-header .u-icon:hover{background:#ffffff19}
 .u-header .u-nav{background:#041330;border-color:#283c5b}
-.u-header .u-nav .u-btn{color:#d1d7da}
+.u-header .u-nav .u-btn{color:#e0e6ef;--section-accent:#ff8c26;white-space:nowrap}
+.u-header .u-nav .sel svg{color:white;--section-accent:#fea400}
+.u-fan-bar .u-btn-return svg{width:20px;height:20px}
+@media(min-width:761px) and (max-width:860px){
+  .u-header .u-nav{gap:6px}
+  .u-header .u-nav .u-btn{gap:5px;padding-inline:3px}
+  .u-header .u-nav svg{width:21px;height:21px}
+}
+@media(max-width:760px){
+  .u-header .u-nav .u-btn{min-height:64px;padding:5px 0;gap:4px}
+  .u-header .u-nav svg{width:26px;height:26px}
+}
+@media(max-width:360px){
+  .u-header .u-nav{padding-inline:2px}
+  .u-fan-bar strong{font-size:13px;padding-right:0}
+}
 .u-header .u-nav .u-btn.sel,.u-inn strong{color:#fea400}
 .u-header .u-nav .sel:after{background:#fd7500}
 .u-primary,.u-plays .u-primary,.gd-root .u-fanlink{color:#041330}
