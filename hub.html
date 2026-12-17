@@ -97,16 +97,17 @@
     background:rgba(255,255,255,.05); border:1px solid var(--line); border-radius:12px;
     color:var(--muted); font-family:inherit; font-size:13px; letter-spacing:.06em; cursor:pointer; }
 </style>
+<link rel="stylesheet" href="game-day/fans.css">
 </head>
-<body>
+<body class="gd-hub">
 
 <div class="top">
   <div class="brand"><img id="evlogo" alt="" hidden><h1 id="title">Games</h1></div>
   <div class="sub"><span class="dot" id="dot"></span><span id="status">Loading…</span></div>
   <div class="tabs" id="tabs">
-    <button data-v="sched" class="on">Schedule</button>
-    <button data-v="stand">Standings</button>
-    <button data-v="teams">Teams</button>
+    <button data-v="sched" class="on"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1M7 3v4M17 3v4M3 10h18M8 15h2M14 15h2"/></svg>Schedule</button>
+    <button data-v="stand"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v5c0 9-12 9-12 0zM6 5H2q0 6 6 6m10-6h4q0 6-6 6M12 15v5m-5 1h10"/></svg>Standings</button>
+    <button data-v="teams"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM2 21v-2c0-6 16-6 16 0v2M17 4a4 4 0 0 1 0 8m2 3q4 1 3 6"/></svg>Teams</button>
   </div>
 </div>
 
@@ -330,6 +331,7 @@
     if (!bar) return;
     Array.prototype.forEach.call(bar.children, (b) => {
       b.classList.toggle("on", b.getAttribute("data-v") === view);
+      b.setAttribute("aria-pressed",String(b.getAttribute("data-v") === view));
       b.onclick = () => { view = b.getAttribute("data-v"); if (lastGames) route(lastGames); };
     });
   }
